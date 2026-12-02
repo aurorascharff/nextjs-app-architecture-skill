@@ -91,7 +91,7 @@ Inspect the diff against every invariant — each is checkable by reading the ch
 - [ ] With `cacheComponents: true`, reusable reads use `'use cache'` / `cacheTag` / `cacheLife`, or `'use cache: private'` / `'use cache: remote'` when appropriate; any dynamic read is intentional and justified.
 - [ ] A personalized shared-cache scope receives trusted, normalized identity values from an uncached feature wrapper; it never reads request APIs or trusts a client-provided identity inside the cache scope.
 - [ ] Shared reads whose every write calls `updateTag()` use `cacheLife('max')`; a shorter profile is reserved for data that changes outside the app's actions.
-- [ ] Private reads set `stale` for the stage they belong to (at least 30 seconds to prefetch, at least 5 minutes for the App Shell), are not nested in another private cache, and call no `notFound()`, `redirect()` or `forbidden()` inside the cache scope.
+- [ ] Private reads set `stale` for the stage they belong to (at least 30 seconds to prefetch, at least 5 minutes for the App Shell), are not nested in another private cache, and leave `notFound()` and `forbidden()` decisions to the uncached caller (a `redirect()` for an ended session may stay in the session read).
 - [ ] Every new read names its render stage (static shell, App Shell, per-link prefetch, navigation) and sits in the earliest one that can hold it.
 - [ ] Each Suspense island makes one payload read, started next to the session read rather than after it.
 - [ ] Mutations touching cached reads call `updateTag()` / `revalidateTag(..., 'max')` for the matching tags; `refresh()` is not a substitute for tag invalidation, and no client `router.refresh()` follows an action whose tags cover the page.
