@@ -19,9 +19,9 @@ The [Optimizing prefetching guide](https://nextjs.org/docs/app/guides/optimizing
 | Gate | Kept out of | Rendered by |
 | --- | --- | --- |
 | [`await prefetch()`](https://nextjs.org/docs/app/api-reference/functions/prefetch) | the App Shell | a per-link prefetch, or the navigation |
-| [`await navigation()`](https://nextjs.org/docs/app/api-reference/functions/navigation) | the App Shell and per-link prefetches | the navigation only |
+| [`await navigation()`](https://nextjs.org/docs/app/api-reference/functions/navigation) | the App Shell and per-link prefetches | the navigation, or a `prefetch="navigation"` link |
 
-Use `prefetch()` for cacheable content that should stay out of the shared App Shell but may be resolved by `prefetch={true}`; use `navigation()` for cacheable content that should be produced only after navigation. Both are stable since Next.js 16.4. Earlier canaries named them `unstable_prefetch()` and `unstable_navigation()`; rename those imports when you meet them.
+Use `prefetch()` for cacheable content that should stay out of the shared App Shell but may be resolved by `prefetch={true}`; use `navigation()` for cacheable content that should wait for the navigation unless one link asks for it early (see [Name the stage a link prefetches](#name-the-stage-a-link-prefetches)). Both are stable since Next.js 16.4. Earlier canaries named them `unstable_prefetch()` and `unstable_navigation()`; rename those imports when you meet them.
 
 Neither may be awaited inside a cache scope. Await the gate in the async server component, right before it calls its query, and leave the query a plain function:
 
@@ -45,36 +45,30 @@ If the live value is handed to a Client Component as a promise, resolve it with 
 
 With `cacheComponents` on, Next.js [validates every Page and Default segment in development by default](https://nextjs.org/docs/app/guides/instant-navigation#validate-instant-navigation). You don't add `export const instant` or `experimental.instantInsights` to switch that on — read what it reports and fix it with the rules above: cache the read, or narrow the boundary.
 
-Reach for [`export const instant = false`](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/instant#disabling-instant) only as an escape hatch — to exempt a blocking ancestor layout while still asserting the pages beneath it, or to opt a route out of static-shell validation. It can't be used in a Client Component.
+Reach for [`export const instant = false`](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/instant#disabling-instant) only as an escape hatch — to exempt a blocking ancestor layout while still asserting the pages beneath it, or to opt a route out of static-shell validation. It can't be used in a Client Component module: a `'use client'` page moves its component to its own file and renders it from a Server Component page that exports `instant`. `instant = false` on a layout does not switch off validation for the pages beneath it; navigations between those pages are still validated, so a child page that may block exports its own `instant = false`.
 
 To see what actually lands in the initial UI, use the [Navigation Inspector](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/instant#inspecting-loading-states). To keep it from regressing, lock it in with an end-to-end test (→ `references/testing.md`).
 
 ### Require static output with `ensureStatic`
 
-`instant` checks that a navigation updates the UI at once; cached UI can satisfy it while request-specific content streams later. [`ensureStatic`](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/ensureStatic) (16.4) checks something else: that a navigation stage is produced without request-time server work. A fully static route can still feel slow, for example when a Client Component loads its data in the browser, so the two answer different questions.
+`instant` checks that a navigation updates the UI at once; cached UI can satisfy it while request-specific content streams later. [`ensureStatic`](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/ensureStatic) checks something else: that a navigation stage is produced without request-time server work. A fully static route can still feel slow, for example when a Client Component loads its data in the browser, so the two answer different questions.
 
 - A level on a layout covers every route below it, and a descendant may only ask for a stricter level. Put the weakest level that must hold everywhere on the root layout, usually `'shell'`, and tighten it where a route needs more, such as `'prefetch'` on list pages whose filters live in `searchParams` and whose prefetched results must come from static output.
 - `'navigation'` belongs on fully static routes such as public marketing and docs pages. Authenticated app routes read the session at request time by design, so they stop at `'shell'` or `'prefetch'`.
 - `false` marks a segment that is not meant to be statically optimized, and it fails the build when another segment sets a level. Write a comment beside it saying why.
 - Do not export `instant = true` to switch on validation. With `experimental.instantInsights` at its default `'warning'` level, development already validates every Page and Default segment. Export `instant = false` only as the escape hatch above, with a comment saying why the segment may block.
 
-## Canary and release-candidate prefetch APIs
+## Name the stage a link prefetches
 
-Next.js 16.5 is at release candidate as of this writing (16.5.0-rc.4). These APIs are not in 16.4; use them only when the installed version has them, and re-read their docs when 16.5 is stable.
+From 16.5, [`<Link prefetch>`](https://nextjs.org/docs/app/api-reference/components/link#prefetch) takes the stage names, and [`router.prefetch(href, { kind })`](https://nextjs.org/docs/app/api-reference/functions/use-router) takes the same values for prefetches started in code. `"shell"` is the default `<Link>` and `"prefetch"` is `prefetch={true}`; prefer the names in new code, since they say which stage the link loads. A plain `router.prefetch(href)` still loads only the App Shell, so pass `{ kind: 'full' }` where an intent prefetch should match `prefetch={true}`, and replace any import of the router's private prefetch kind with the public option.
 
-- `<Link prefetch="shell" | "prefetch" | "navigation">` and a public `router.prefetch(href, { kind })` name the stages. `"shell"` is the default `<Link>`, `"prefetch"` matches `prefetch={true}`, and `"navigation"` prefetches past `await navigation()` for that one link. Use `"navigation"` only on links the user is very likely to follow next; it does not replace intent prefetch for long lists. Replace any import of the router's private prefetch kind with the public option.
-- `experimental.prepareNavigation` adds `router.experimental_prepare(href)`, which runs a full navigation without changing the route and returns a handle whose `push()` and `replace()` commit it, reusing the request in flight. The intended use is prepare on pointer down, commit on click. Prepared data never expires by itself, a refresh or Server Action between prepare and commit invalidates it, and a normal navigation does not reuse it. A hand-rolled intent prefetch is still the right tool for long lists, where preparing every row costs as much as prefetching them all.
+Only `"navigation"` adds behavior: the prefetch also renders the content deferred with `navigation()`, so it shows as soon as the user clicks. When that content reads request data such as cookies, each such prefetch is a server render for one user and one link, so it is not a default:
 
-### Watch list for 16.5
+- Use it on a link the user is very likely to follow next, such as the next item in a sequence.
+- For a list, upgrade the row on intent instead of on render: `prefetch={active ? 'navigation' : true}`, following the [hover-triggered prefetch](https://nextjs.org/docs/app/guides/prefetching#hover-triggered-prefetch) pattern. It does not replace intent prefetch for long lists.
+- Under `ensureStatic = 'navigation'` such a link loads only static output. Under `'shell'` or `'prefetch'` it loads the static output first and then renders the request-data content on the server for that user.
 
-Do not write these up as current API until 16.5 is stable and its docs confirm them:
-
-- The separate static render stage is removed, so re-read the three-stage table above against the stable docs.
-- `experimental.durableUseCacheEntries` becomes the default. A cached function whose module reads `process.env[name]` dynamically loses durable entries, which affects SDKs that read their configuration that way, such as `@supabase/server`.
-- The Flight payload can be carried as data instead of inline scripts, which changes the cost of large inlined props and what a strict script policy must allow (see `references/config.md`).
-- Fixes for shell poisoning from request-supplied placeholder params, and for `'use cache'` entries reused across root param values. Treat root params as safe for cache keys only once the app runs a release with these fixes.
-- The proxy no longer loads the app-page runtime, which roughly halves its cold path. Re-measure proxy and bundle baselines after the upgrade.
-- A devtools view of route module loading time, which fits next to the Navigation Inspector.
+`experimental.prepareNavigation` (off by default, no docs page in 16.5.0) adds `router.experimental_prepare(href)`, which starts a navigation without committing it and returns a handle whose `push()` and `replace()` commit it. The intended use is prepare on pointer down, commit on click. Treat it as experimental; a hand-rolled intent prefetch is still the right tool for long lists, where preparing every row costs as much as prefetching them all.
 
 ## Hidden routes stay mounted
 

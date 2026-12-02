@@ -19,7 +19,7 @@ Type page and layout functions with the auto-generated `PageProps<'/route'>` / `
 export default function PostPage({ params }: PageProps<'/post/[id]'>) { /* ... */ }
 ```
 
-Don't hand-write `{ params: Promise<{ id: string }> }` — the generated types stay in sync with the route (catch-all, optional segments). Route handlers use `RouteContext<'/api/...'>`. `typedRoutes: true` is a *separate* feature (statically-typed `href`s), not the source of these helpers.
+Don't hand-write `{ params: Promise<{ id: string }> }` — the generated types stay in sync with the route (catch-all, optional segments). Route handlers use `RouteContext<'/api/...'>`. The route literal leaves out route group folders: `app/(marketing)/layout.tsx` takes `LayoutProps<'/'>`, and `app/(marketing)/blog/[slug]/page.tsx` takes `PageProps<'/blog/[slug]'>`. `typedRoutes: true` is a *separate* feature (statically-typed `href`s), not the source of these helpers.
 
 ### Typed hrefs and typecheck time
 
@@ -80,7 +80,7 @@ Use `Promise.all([params, searchParams])` when both are needed. Avoid nested `.t
 
 - [`generateMetadata`](https://nextjs.org/docs/app/api-reference/functions/generate-metadata) is a separate entry point, so awaiting `params` there does not require making the page component async. Follow its Cache Components section for static versus streamed metadata behavior.
 - Export [`generateStaticParams`](https://nextjs.org/docs/app/api-reference/functions/generate-static-params) from a `[slug]` page/layout to pre-build a known set of slugs; with `cacheComponents` + `'use cache'` they land in the static shell. It does **not** change the page signature — `params` is still a Promise, still consumed with `params.then()`.
-  - Next.js 16.5 (release candidate) adds `unstable_paramMatching` and `unstable_generateParamMatching`, which decide what a param value that was not prerendered does: `not-found`, `blocking`, `fallback` or `dynamic`. Policies merge from layouts toward pages, a `not-found` param requires every param before it to be `not-found` too, and branches that share a param must agree. For a multi-tenant app the useful shape is a `not-found` locale param and a `fallback` tenant param. Both are canary and unstable; do not use them on 16.4.
+  - Next.js 16.5 ships `unstable_paramMatching` and `unstable_generateParamMatching` segment exports, which decide what a param value that was not prerendered does: `not-found`, `blocking`, `fallback` or `dynamic`. They have no docs page in 16.5.0, so treat them as unstable and read their typings before using them. For a multi-tenant app the useful shape is a `not-found` locale param and a `fallback` tenant param.
 - A query that can't find its resource calls [`notFound()`](https://nextjs.org/docs/app/api-reference/functions/not-found), which bubbles to the nearest [`not-found.tsx`](https://nextjs.org/docs/app/api-reference/file-conventions/not-found). Don't try/catch it — use [`unstable_rethrow`](https://nextjs.org/docs/app/api-reference/functions/unstable_rethrow) if you must catch nearby.
 
 ## Prefer a page boundary over `loading.tsx`

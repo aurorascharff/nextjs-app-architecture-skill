@@ -87,7 +87,7 @@ The reset only covers native fields. State inside client fields (picked recipien
 A plain `<form method="get">` uses native browser navigation. Use a client navigation when the interaction should preserve the App Router experience:
 
 - **Defaults come from the URL.** Read `useSearchParams()` in the client form and key the `<form>` on `params.toString()`, so the fields follow the URL and remount with fresh `defaultValue`s. The form then lives in the route shell and renders at once on navigation. A form that takes its defaults from a `searchParams.then()` sits inside the URL boundary and re-skeletons on every search.
-- **Prefetch while the user is still choosing.** On `onChange`, build the destination URL and call `router.prefetch(href)`.
+- **Prefetch while the user is still choosing.** On `onChange`, build the destination URL and call `router.prefetch(href, { kind: 'full' })`, so the results for that query are ready before the submit. A plain `router.prefetch(href)` loads only the App Shell.
 - **Submit in a transition.** `onSubmit` prevents the default and runs `startTransition(() => router.push(href))`. The submit button's `useFormStatus` spinner already reflects that transition; don't add a second one.
 - **Fade the current results.** Render the results as children of the form's client shell under `data-pending={isPending ? '' : undefined}` with `transition-opacity data-pending:opacity-60`. The old results stay on screen, dimmed, until the new ones commit.
 

@@ -19,7 +19,7 @@ npx skills add aurorascharff/nextjs-app-architecture-skill
 
 ## Documentation
 
-The skill preserves the opinionated architecture rules and project-tested edge cases. Framework mechanics come from the project's version-matched Next.js docs, following the [AI Coding Agents guide](https://nextjs.org/docs/app/guides/ai-agents), rather than being redefined here. Links to `nextjs.org/docs` name stable APIs, whose version-matched copy lives in `node_modules/next/dist/docs/`; `preview.nextjs.org` links mark canary or release-candidate APIs. The skill is verified against Next.js 16.4.6 and works alongside the [official Next.js skills](https://nextjs.org/docs/app/guides/ai-agents#skills-for-multi-step-workflows), which own adoption, optimization and upgrades.
+The skill preserves the opinionated architecture rules and project-tested edge cases. Framework mechanics come from the project's version-matched Next.js docs, following the [AI Coding Agents guide](https://nextjs.org/docs/app/guides/ai-agents), rather than being redefined here. Links to `nextjs.org/docs` name stable APIs, whose version-matched copy lives in `node_modules/next/dist/docs/`; APIs without a docs page are named as experimental or unstable, with no link. The skill is verified against Next.js 16.5.0 and works alongside the [official Next.js skills](https://nextjs.org/docs/app/guides/ai-agents#skills-for-multi-step-workflows), which own adoption, optimization and upgrades.
 
 ## References
 
@@ -37,7 +37,7 @@ The `SKILL.md` overview is always loaded; references split into two zones so the
 
 **Instant Apps** (opt-in, load only when optimizing for instant-feeling apps):
 
-- [`references/instant-navigation.md`](references/instant-navigation.md) — `prefetch={true}`, the three render stages and their gates, validating navigations with `instant` and `ensureStatic`, canary prefetch APIs, hidden routes.
+- [`references/instant-navigation.md`](references/instant-navigation.md) — `prefetch={true}`, the three render stages and their gates, validating navigations with `instant` and `ensureStatic`, `<Link prefetch>` values, hidden routes.
 - [`references/cache-components.md`](references/cache-components.md) — `cacheComponents: true`, the static shell, which reads to cache, `'use cache'` variants, `cacheTag` / `cacheLife`, `updateTag` / `revalidateTag`, and `io()` vs `connection()`.
 - [`references/single-page-applications.md`](references/single-page-applications.md) — SPA-style client caching and navigation patterns.
 - [`references/ux-patterns.md`](references/ux-patterns.md) — `useOptimistic`, toasts, pending state via `data-pending`, destructive flows, the action-prop pattern, URL pagination, `useFormStatus`.

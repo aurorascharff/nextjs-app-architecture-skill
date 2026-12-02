@@ -13,13 +13,13 @@ A workflow for building and auditing Next.js 16+ App Router apps so they follow 
 
 **Follow the workflow below step by step** — it produces the invariants by construction. Load the reference a step names for the decision it depends on. Get framework _mechanics_ (API signatures, config options, hook contracts) from the linked docs — don't restate or improvise them.
 
-Verified against Next.js 16.4.6. A pitfall that comes from one release or a framework bug names that version, such as "16.4.x"; re-check it when the app runs a later release.
+Verified against Next.js 16.5.0. A pitfall that comes from one release or a framework bug names that version, such as "16.5.x"; re-check it when the app runs a later release.
 
-**Docs links.** A `nextjs.org/docs` link names a stable API. Read the version-matched copy of that page in the project first: the bundled docs under `node_modules/next/dist/docs/` follow the same path with numbered folders, so `nextjs.org/docs/app/api-reference/directives/use-cache` is `node_modules/next/dist/docs/01-app/03-api-reference/01-directives/use-cache.md`. A `preview.nextjs.org` link marks a canary or release-candidate API; the text says so, and the API may change before it ships.
+**Docs links.** A `nextjs.org/docs` link names a stable API. Read the version-matched copy of that page in the project first: the bundled docs under `node_modules/next/dist/docs/` follow the same path, so `nextjs.org/docs/app/api-reference/directives/use-cache` is `node_modules/next/dist/docs/app/api-reference/directives/use-cache.md`. Packages before 16.5 use numbered folders (`01-app/03-api-reference/...`). To find a page by topic, search `node_modules/next/dist/docs/llms.txt`; error and insight pages live under `node_modules/next/dist/docs/messages/`. An API that ships without a docs page is named here as experimental or unstable, with no link, and may change in any release.
 
 ## Prerequisite
 
-Before changing a Next.js app, make sure the project is set up for AI agents to read version-matched docs. Follow the [AI Coding Agents guide](https://nextjs.org/docs/app/guides/ai-agents): prefer the project's `AGENTS.md` / bundled docs, and create or refresh them when missing. Check `next.config.ts` against the baseline in `references/config.md`. Then use this skill for architecture decisions.
+Before changing a Next.js app, make sure the project is set up for AI agents to read version-matched docs. Follow the [AI Coding Agents guide](https://nextjs.org/docs/app/guides/ai-agents): prefer the project's `AGENTS.md` / bundled docs, and create or refresh them when missing. From 16.5, `next dev` keeps a managed block in `AGENTS.md` up to date ([`agentRules`](https://nextjs.org/docs/app/api-reference/config/next-config-js/agentRules)); after an upgrade, rerun the `agents-md` codemod if `AGENTS.md` holds a file index with the old numbered paths. Check `next.config.ts` against the baseline in `references/config.md`. Then use this skill for architecture decisions.
 
 ## Use with
 
@@ -27,8 +27,9 @@ This skill owns structure: where code lives, where boundaries go, and the decisi
 
 - `next-cache-components-adoption` and `next-partial-prefetching-adoption` own migrating an existing app to Cache Components and Partial Prefetching.
 - `next-cache-components-optimizer` and `next-partial-prefetching-optimizer` own measuring and improving what a route shows instantly. `next-bundle-optimizer` owns client bundle size.
+- `next-performance` owns diagnosing a slow app: server request latency through Request Insights, with bundle problems routed to `next-bundle-optimizer`.
 - `next-dev-loop` owns the dev server loop: reading errors, logs and the browser.
-- [`next upgrade --agent`](https://nextjs.org/docs/app/guides/upgrading/agent-upgrade) (experimental) owns version upgrades.
+- [`next upgrade --agent`](https://nextjs.org/docs/app/guides/upgrading/agent-upgrade) (experimental) owns version upgrades, and `next upgrade --ci` schedules them as a GitHub Actions workflow.
 
 ## Architecture target
 
@@ -86,6 +87,7 @@ Run these in order for build-from-scratch, feature work, or audits. Each step na
 8. **Verify** against the checklist below before declaring done. When the change touches a loading sequence, lock it in with an end-to-end test.
    → `references/testing.md`.
    When a route's instant UI is thinner than expected, run `next-cache-components-optimizer` or `next-partial-prefetching-optimizer`. When a loading segment, layout or shared server module grows its client output, compare named [`next analyze --snapshot`](https://nextjs.org/docs/app/api-reference/cli/next#next-analyze-options) captures before and after the change, or run `next-bundle-optimizer`.
+   Judge a loading sequence in the browser on a warm reload: the [DevTools](https://nextjs.org/docs/app/guides/devtools) Cache entry marks a hard reload as Disabled and a first load as Cold, and neither shows what a returning user sees. When a server request is slow in development, the experimental [Request Insights](https://nextjs.org/docs/app/guides/request-insights) panel (`experimental.requestInsights`) shows its compilation, module loading, data and render timeline.
    ✓ The test asserts which content is available before uncached work resolves, using visibility-aware locators.
 
 ## Verify before done
@@ -122,7 +124,7 @@ Inspect the diff against every invariant — each is checkable by reading the ch
 - **`references/queries-actions.md`** — query/action rules: server-only, dedup, validation, invalidation, return shape.
 - **`references/components.md`** — server/client boundary, skeletons, `use()`, single-use helpers, live data.
 - **`references/pages-suspense.md`** — page composition, `params.then()`, Suspense placement, CLS, error boundaries.
-- **`references/instant-navigation.md`** — prefetching decisions: `prefetch={true}`, the three render stages and their gates, validating what a navigation shows (`instant`, `ensureStatic`), canary prefetch APIs and the 16.5 watch list, hidden routes.
+- **`references/instant-navigation.md`** — prefetching decisions: `prefetch={true}`, the three render stages and their gates, validating what a navigation shows (`instant`, `ensureStatic`), `<Link prefetch>` values and `router.prefetch` kinds, hidden routes.
 - **`references/cache-components.md`** — the `cacheComponents` decisions: which reads to cache, which directive to use, how to invalidate.
 - **`references/single-page-applications.md`** — client cache decisions: placement, server seeding, Cache Components coordination, hydration, and mutations.
 - **`references/ux-patterns.md`** — interaction decisions: optimistic vs pending vs inline error, toasts, action-prop, confirmations.
