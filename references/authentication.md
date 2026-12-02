@@ -9,9 +9,9 @@ Give the app one session read, such as `getCurrentUser()`, and let every shell s
 - It is a `'use cache: private'` function, so the result joins the per-session [App Shell](https://nextjs.org/docs/app/glossary#app-shell) that prefetching keeps in the browser. Keep the default five-minute `stale`, and never set it below 30 seconds, or the scope drops out of prefetching.
 - It returns identity, memberships and the authorization version, nothing that changes with ordinary activity. Badge counts and other chatty values get their own private entry behind their own boundaries, so a new message never expires the session entry.
 - A layout or page never adds a second profile or membership query next to it.
-- The layout stays synchronous. The read runs in a component inside `<Suspense>`, and a Client Component that needs the user receives the promise through a provider and unwraps it with `use()`.
+- The layout stays synchronous. A Server Component that needs the user awaits the read inside `<Suspense>`. For Client Components, the layout may start the promise at its top and pass it through a provider without awaiting it; consumers unwrap it with `use()` behind a `<Suspense>` boundary, as the guide's [share the user step](https://nextjs.org/docs/app/guides/authentication-with-cache-components#step-3-share-the-user-across-components) shows.
 - An ended session calls `redirect()` to the sign-in page, which throws and is not cached. A result that a refresh or sign-in would change (an expired or failed session) gets a zero `stale` through `cacheLife`, so a prefetched shell does not keep showing a signed-out view after the user signs in.
-- Session code that compares token expiry with `Date.now()` reads the clock. Await [`io()`](https://nextjs.org/docs/app/api-reference/functions/io) before it unless the same island already awaited `cookies()` or `headers()`. Auth libraries do this inside calls such as Supabase's `getClaims()`, where it is easy to miss.
+- Session code that compares token expiry with `Date.now()` reads the clock. Await [`io()`](https://nextjs.org/docs/app/api-reference/functions/io#synchronous-io-after-request-data) before it, even when the island already awaited `cookies()` or `headers()`: with Partial Prefetching those resolve during the runtime prefetch, and the clock read that follows fails the prerender. Auth libraries read the clock inside calls such as Supabase's `getClaims()`, where it is easy to miss.
 - The read never refreshes the token. A claims read during render can refresh a token that is close to expiry, and a Server Component cannot write the new cookie, so the refreshed token is lost. Refresh in the proxy (`references/proxy.md`) and use a read that only verifies.
 
 ## Decide access where the data is read
@@ -98,7 +98,7 @@ Sign-out has three places to clear, in this order:
 2. The client removes user-scoped browser storage (drafts, list state, panel state) by key prefix.
 3. A document navigation goes to the sign-in page. A plain form POST to a Route Handler that clears the cookie and answers `303` works too.
 
-The document navigation matters: after a client-side sign-out, visited routes stay mounted in hidden `<Activity>` trees, so the previous user's gated UI can stay in the DOM. Sign-out is the last item of the user menu, in the destructive style.
+The document navigation matters: after a client-side sign-out, visited routes stay mounted in hidden `<Activity>` trees, and `<Activity>` keeps local state such as drafts across a user change, so the previous user's gated UI and typed text can stay in the DOM. A full reload clears all of it, as the [state and authentication](https://nextjs.org/docs/app/guides/preserving-ui-state#state-and-authentication) section of the preserving UI state guide says. Sign-out is the last item of the user menu, in the destructive style.
 
 ## Who wrote the cookie decides the invalidation
 
@@ -111,7 +111,8 @@ The document navigation matters: after a client-side sign-out, visited routes st
 A role change, a sign-out in another tab or a revoked session should reach open tabs without a reload. Mount one client island in the root layout, inside `<Suspense fallback={null}>`, that subscribes to the auth client's state:
 
 - Auth events are coarse. A sign-in event can fire every time a tab is shown again, and a token-refresh event does not say whether the claims changed. On each event, compare a fingerprint of the claims that leaves out `exp`, `iat`, `nbf` and `jti`, and refresh server caches only when the fingerprint changes. Keep one refresh in flight.
-- On sign-out inside a protected route, navigate to sign-in with a reason, so the page can say why.
+- On sign-out inside a protected route, navigate to sign-in with a reason and a document navigation, so the page can say why and no hidden route keeps the old user's state.
+- When the user can change without a reload (a tenant switch that changes identity, an impersonation start or end), key user-scoped forms and drafts by the user id, so React creates them again for the new identity.
 - When the database holds a newer authorization version than the token, force one token refresh, so the next request carries the new claims.
 
 Avoid refreshing in the browser and in the proxy at the same margin before expiry. After a tab wakes, the browser's refresh then races the router's prefetches through the proxy (36 requests in 3.3 seconds in one app); see `references/proxy.md` for prefetch requests and single-use refresh tokens.

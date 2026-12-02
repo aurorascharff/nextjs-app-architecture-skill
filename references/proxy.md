@@ -7,7 +7,7 @@ Decisions for [`proxy.ts`](https://nextjs.org/docs/app/api-reference/file-conven
 The proxy may do:
 
 - Host lookups in a frozen map, path rewrites as string edits, and cookie-only checks.
-- Values from an in-memory snapshot that refreshes in the background, such as flag definitions, where only a cold start waits on the network.
+- Values from an in-memory snapshot that refreshes in the background, such as flag definitions, where only a cold start waits on the network. A refresh started with `waitUntil` is [best-effort](https://nextjs.org/docs/app/api-reference/file-conventions/proxy#waituntil-and-nextfetchevent): it is not retried and stops at the time limit, which is fine for a cache but not for work that must finish.
 - One exception: refreshing the session (below).
 
 It makes no database or network call per request. A membership check, a profile read or a permission lookup belongs in the page or action that needs it.

@@ -15,7 +15,7 @@ Do not assert on skeletons. A fallback can be replaced before the assertion runs
 
 ## Build the test target with the testing API
 
-`instant()` runs against `next start` through the testing API that [`experimental.exposeTestingApiInProductionBuild`](https://nextjs.org/docs/app/api-reference/config/next-config-js/exposeTestingApiInProductionBuild) adds to a build. Gate the flag on an environment variable that only the test build sets, and never set it for a deploy. The flag is read at `next build`, so setting the variable only for `next start` adds nothing; without the API, `instant()` cannot pause request-time content and its assertions stop proving the loading sequence.
+`instant()` runs against `next start` through the testing API that [`experimental.exposeTestingApiInProductionBuild`](https://nextjs.org/docs/app/api-reference/config/next-config-js/exposeTestingApiInProductionBuild) adds. Gate the flag on an environment variable that only the test server sets, and set it for both `next build` and `next start`, as the [Playwright guide's production builds section](https://nextjs.org/docs/app/guides/testing/playwright#production-builds) shows. Never set it for a user-facing deploy. Without the API, `instant()` cannot pause request-time content and its assertions stop proving the loading sequence.
 
 ## Locate content by what the user sees
 
