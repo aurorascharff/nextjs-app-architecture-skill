@@ -66,6 +66,7 @@ Run these in order for build-from-scratch, feature work, or audits. Each step na
    ✓ Component receives IDs/handles/parsed filters or already-resolved records, not `params`; skeleton is a sibling export at the end; no alias skeleton wrappers.
 6. **Compose the page.** `app/<route>/page.tsx`: synchronous, `params.then()` / `Promise.all(...).then(...)`, place Suspense around data bodies, and wrap the section that can fail independently in an error boundary.
    → `references/pages-suspense.md`; with `cacheComponents: true`, also → `references/instant-navigation.md` for which links prefetch and which reads wait for the navigation.
+   For a persistent layout (header, sidebar, badges, theme, persisted preferences) → `references/app-shell.md`.
    ✓ Route props become plain values; stable cards/sections wrap Suspense when they set layout; boundaries stay visible at the page.
 7. **Add interaction** (if any): optimistic updates, pending state, toasts, confirmation.
    → `references/ux-patterns.md`.
@@ -97,6 +98,8 @@ Inspect the diff against every invariant — each is checkable by reading the ch
 - [ ] Features with both server tags and client query keys define them once in a pure `<domain>-cache.ts`; queries, actions, hydration, query options, and hooks import from it.
 - [ ] Feature-local client-support files sit in the smallest fitting place: query options at the feature root, `use-*` hook wrappers in `hooks/`, leaf components in `components/`, and shared support only after real cross-feature reuse.
 - [ ] `'use client'` components are leaves — they import actions/hooks/providers, not async server components. A client component that needs server data has a server half in the feature (`ComposePanel` → `ComposePanelClient`); no page or layout creates query promises for it.
+- [ ] Layouts render chrome as `<Suspense>` slots beside `children` and never await a chrome read before it; `fallback={null}` appears only on usually-empty slots.
+- [ ] The shell reads no `cookies()` or `headers()` for theme, viewport, or UI preferences; those restore on the client before paint.
 - [ ] Client leaves use `useOptimistic`, transitions, reducers, URL state, or form actions for interaction; they do not call `setState` in effects for derived React state.
 - [ ] Forms whose action can reject input keep what the user typed: the action state returns the submitted values and the fields read them as `defaultValue`.
 - [ ] Mutations validate their input and invalidate the affected data.
@@ -110,6 +113,7 @@ Inspect the diff against every invariant — each is checkable by reading the ch
 - **`references/instant-navigation.md`** — prefetching decisions: `prefetch={true}`, the three render stages and their gates, validating what a navigation shows, hidden routes.
 - **`references/cache-components.md`** — the `cacheComponents` decisions: which reads to cache, which directive to use, how to invalidate.
 - **`references/single-page-applications.md`** — client cache decisions: placement, server seeding, Cache Components coordination, hydration, and mutations.
+- **`references/app-shell.md`** — persistent chrome: shell slots, sidebar fallback, one navigation config, badges, responsive chrome, persisted preferences, theme, routes over dialogs, UI kit boundaries.
 - **`references/ux-patterns.md`** — interaction decisions: optimistic vs pending vs inline error, toasts, action-prop, confirmations.
 - **`references/testing.md`** — end-to-end tests: asserting the loading sequence with `instant()`, locating content across hidden routes, testing mutations.
 - **`references/example.md`** — the next-beats reference app: invariant → file map, for seeing any rule in real code.

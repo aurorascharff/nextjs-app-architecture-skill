@@ -93,6 +93,15 @@ A plain `<form method="get">` uses native browser navigation. Use a client navig
 
 [`next/form`](https://preview.nextjs.org/docs/app/api-reference/components/form) gives a string-action form client navigation and prefetching. Put `useFormStatus` in a child button for pending feedback; use the client shell when the current results should dim.
 
+## URL state under prerendering and hidden routes
+
+Filters, tabs, and sort orders that live in the URL meet two behaviors under Cache Components:
+
+- **The first render has no search params.** A prerendered shell is built without them, so a client control renders its default first and must read the URL again after hydration. The default must be a valid state on its own, not a placeholder that breaks when shown.
+- **Hidden routes keep stale state.** A route the user left stays mounted in a hidden [`<Activity>`](https://nextjs.org/docs/app/guides/preserving-ui-state), so its React state is whatever it was when hidden. When code needs to know whether the URL holds a value now, read `location.search` (or `useSearchParams()`), not state copied from it earlier.
+
+Remembered list state (the last filters, stored in `localStorage`) is restored after hydration, and only when the URL carries none of the remembered keys, so a shared link always wins. It is never read in server, prerender, or prefetch output.
+
 ## Toasts
 
 - **Toast only on error** when an optimistic UI already shows the result. A success toast next to an optimistic checkmark is double feedback.
