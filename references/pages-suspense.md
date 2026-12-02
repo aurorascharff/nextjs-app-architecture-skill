@@ -82,6 +82,15 @@ Use `Promise.all([params, searchParams])` when both are needed. Avoid nested `.t
 
 This skill prefers a boundary in the page next to the `params.then()` / `searchParams.then()` it covers. That keeps the fallback beside the JSX it stands in for and lets sibling sections reveal together or separately. Use the [`loading.tsx` convention](https://preview.nextjs.org/docs/app/api-reference/file-conventions/loading) when a segment-level fallback is the intended loading unit.
 
+### Keep a shaped `loading.tsx` for cold navigations into dynamic routes
+
+A cold hard navigation into a dynamic segment (a tenant route, a record detail) can wait on the layout with nothing to paint, and page boundaries do not help until the page renders. A shaped `loading.tsx` per segment covers that gap. Warm navigations still stream through the page boundaries, and do not show the loader when the client cache already holds the island.
+
+- The segment loader renders the same skeleton component as the page fallback, never a generic spinner, so one change touches one component.
+- When a page has a single data island whose fallback would be that same skeleton, drop the page's own `<Suspense>` and let `loading.tsx` be the boundary. Otherwise the skeleton is sent twice in every document; in one large app, removing the duplicate cut a list page by 30 KB and 47 of 106 skeleton nodes. Keep a page boundary for an extra island with a different fallback, or for chrome the loader does not repeat.
+- Do not thicken a shared parent `loading.tsx` to hide a missing segment loader. A coarse parent loader flashes the wrong panel between sibling tabs.
+- Revisit these loaders when Partial Prefetching covers cold navigations to dynamic segments in the installed version.
+
 ## The page owns the Suspense boundary
 
 The feature exports the async component **and** its skeleton. The page imports both and places the boundary. Don't pre-wrap inside the feature — that hides the boundary and prevents grouping siblings.
@@ -153,6 +162,28 @@ All three fetches start at once. The outer boundary waits only for `Message`; `R
 - The later sections passed as `children` through the async first component. Their render, and so their fetch, starts only after the first component resolves, so the sections load in series.
 
 Content that shares the first section's reveal (a reply form under a message body) can live in the same component as that section; anything with its own latency goes in a nested sibling boundary.
+
+### Children go into one tree
+
+Do not pass `children` into both a boundary's `fallback` and its resolved content, a shape tab and shell wrappers use to read route state inside the boundary:
+
+```tsx
+// Wrong: the page renders and serializes twice
+<Suspense fallback={<Tabs active={null}>{children}</Tabs>}>
+  <TabsWithRouteState>{children}</TabsWithRouteState>
+</Suspense>
+```
+
+React renders and serializes `children` once for each place it appears; in one app the duplicated list was hundreds of KB on several tabbed routes. Keep `children` outside the boundary and suspend only the strip that needs `useSearchParams()` or the pathname:
+
+```tsx
+<>
+  <Suspense fallback={<TabStripSkeleton />}>
+    <TabStrip />
+  </Suspense>
+  {children}
+</>
+```
 
 ### Persistent chrome renders above the boundary
 
@@ -245,6 +276,11 @@ The same applies to feature-level skeleton aliases. If a variant only passes pro
 8. **Never `fallback={null}` for visible UI.** If a boundary covers UI, give it a real shaped fallback, or group it with a sibling boundary that already has the correct fallback.
 9. **If the top section's final height is unknown, group the following sections** in the same boundary so they reveal together and don't jump underneath.
 10. **Optional sections that may render nothing** (a "your next item" card, a promo slot) sit above other content only if the empty state reserves the same height as the filled state and the skeleton. Otherwise put the section last, or group what follows into its boundary.
+11. **One skeleton per boundary level.** When a segment `loading.tsx` or an outer boundary already shows a section's shape, drop the inner boundary or give it a light placeholder. Do not render a full-page skeleton under a section skeleton. In one large app a list skeleton was sent four times (segment loader, page fallback, inner component, inlined prefetch), and about half of one page's markup was fallback.
+
+### Warm navigations paint cached content
+
+Skeletons are for cold, uncached data. A private-cached read with a `stale` of at least 30 seconds sits in the client router cache, so a sibling-tab or repeat navigation inside that window can paint the cached rows at once. Do not undo that by remounting the boundary: a `key` on the boundary, or on a provider wrapped around it, flashes a skeleton over data the user just saw. Key the leaf that must reset (see `references/components.md`). Check sibling tabs and repeat visits in a production build: none should show a data-island skeleton.
 
 ## Error boundaries
 
@@ -339,6 +375,8 @@ Fixes:
 - For unknown-height top sections, group everything below in one boundary so siblings stream together.
 
 To audit CLS, use the React DevTools Suspense panel to pin each boundary in its loading state and check vertical positions. The Next.js [instant navigation guide](https://preview.nextjs.org/docs/app/guides/instant-navigation#visualize-loading-states-with-the-nextjs-devtools) documents this workflow alongside the Navigation Inspector.
+
+Skeleton markup is also document weight: every fallback ships in each cold document and again in the inlined prefetch (see the checklist in `references/components.md`).
 
 Pending indicators are part of CLS too. A spinner inserted into a button widens it and an `auto` grid column moves everything beside it; give such buttons a fixed width that fits the spinner. A chip or badge that appears with data (a count, a countdown) gets a pill-shaped skeleton of the same height.
 

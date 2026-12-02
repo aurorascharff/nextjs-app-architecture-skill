@@ -36,7 +36,7 @@ The non-negotiables. The workflow produces them; the final check verifies them.
 3. **Feature components receive IDs, not route props.** Resolve `params` / `searchParams` at the page boundary and pass plain values (`id`, `slug`, `query`) into features.
 4. **Async server component is the default.** `'use client'` only for hooks, event handlers, or browser APIs — and only on leaves, never on parents of server content.
 5. **The page owns the Suspense boundary; the feature owns the skeleton.** Features never pre-wrap themselves in `<Suspense>`; stable wrappers/cards/chrome wrap the boundary instead of being duplicated in fallback and final content.
-6. **Skeletons live in the same file as the component**, exported alongside it, defined at the end. `Feed` and `FeedSkeleton` are siblings.
+6. **Skeletons live in the same file as the component**, exported alongside it, defined at the end. `Feed` and `FeedSkeleton` are siblings. A heavy `'use client'` module is the exception: its skeleton goes in a sibling server file so a fallback does not pull the module in.
 7. **Queries live in `<domain>-queries.ts`** (`import 'server-only'`); **actions live in `<domain>-actions.ts`** (`'use server'`). The file name matches the folder, even for sub-concepts.
 8. **Feature folders follow product ownership.** Entity-owned sub-concepts (favorite, like, vote, bookmark) fold into their parent. A route-level experience that composes multiple domains may own its UI and state in a separate feature while each domain keeps its queries and actions.
 9. **Client components import actions directly** — never receive a server action as a prop just to call it.
@@ -72,7 +72,7 @@ Run these in order for build-from-scratch, feature work, or audits. Each step na
    ✓ Feedback isn't doubled; optimistic reducers/actions live with the feature; URL/search params own shareable state; client effects synchronize external systems, not derived React state.
 8. **Verify** against the checklist below before declaring done. When the change touches a loading sequence, lock it in with an end-to-end test.
    → `references/testing.md`.
-   ✓ The test asserts which content is available before uncached work resolves, using visibility-aware locators.
+   ✓ The test asserts which content is available before uncached work resolves, using visibility-aware locators; guard tests cover the rules a unit test can read from the source tree.
 
 ## Verify before done
 
@@ -85,6 +85,10 @@ Inspect the diff against every invariant — each is checkable by reading the ch
 - [ ] Stable wrappers/cards/chrome sit outside Suspense; fallback and final content do not duplicate the same outer card.
 - [ ] Every component has its real `*Skeleton` in the same file, at the end; no tiny skeleton aliases just to pass props.
 - [ ] Skeleton and content are the same height (measured), section headings sit outside the boundary, and sections that can be empty reserve their space.
+- [ ] Each skeleton renders once per boundary level: a page with one island and the same skeleton as its `loading.tsx` has no page `<Suspense>` of its own, and no `children` are passed into both a fallback and the resolved content.
+- [ ] Form and detail fallbacks paint titles, labels, footers and the Back button, and skeleton only the values.
+- [ ] No `loading.tsx` or fallback imports a skeleton from a heavy `'use client'` module, and no server module imported by a layout pulls in unrelated client components.
+- [ ] A new viewport-prefetched link updates the counted prefetch list; long lists and menus prefetch on intent.
 - [ ] Sections below a variable-height section are nested sibling boundaries inside it, not awaited by it and not passed through it as children.
 - [ ] `unstable_prefetch()` / `unstable_navigation()` are awaited in the component before its query call; no wrapper query exists just to hold the gate.
 - [ ] Every `*-queries.ts` starts with `import 'server-only'`; every `*-actions.ts` with `'use server'`.
