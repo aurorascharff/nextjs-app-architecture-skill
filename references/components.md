@@ -80,6 +80,19 @@ export function CompactGridSkeleton() {
 
 Import the real skeleton and pass the prop inline at the `<Suspense>` boundary: `fallback={<GridSkeleton dense />}`.
 
+### Heavy client modules keep their skeleton in a sibling file
+
+The same-file rule holds for server modules and small client leaves. When the component is a large `'use client'` module (an editor, a board, a chart), a `loading.tsx` or page fallback that imports the skeleton from it pulls the whole module into that segment's client bundle, and it can defeat a lazy boundary around the component. In one large app a single skeleton import added hundreds of KB gzipped to a loading segment. Put that skeleton in a sibling file with no `'use client'` and no imports from the component it stands in for: `board-client.tsx` and `board-skeleton.tsx`.
+
+### Paint stable chrome, skeleton only the values
+
+On a form or detail page, a skeleton that replaces the whole card hides text that never depended on the record. Render what does not need the data and skeleton only what does:
+
+- Paint: section titles, descriptions and icons, field labels, section footers with their buttons (disabled until the data arrives), a working Back button, and list or board chrome (search, filters, sort, the primary action, tab labels, column headers).
+- Skeleton: input and select values, record text, table rows, status-dependent workflow steps, metric numbers and cards.
+
+Leave out sections that exist only for some records, and accept a small shift when a permission hides a footer button. Do not grow a generic form skeleton into a fake labeled form: render the real sections and skeleton their inputs. The page fallback and the segment `loading.tsx` render this one skeleton (see `references/pages-suspense.md`).
+
 ### Skeleton design checklist
 
 1. Match the real component's layout: flex direction, gaps, padding, breakpoints.
@@ -92,11 +105,18 @@ Import the real skeleton and pass the prop inline at the `<Suspense>` boundary: 
 8. Draw text as bars shorter than the line, but keep the line box: bar height plus vertical margin equals the text's line-height, so a 20px line gets a 14px bar with 3px above and below. Stack bars in a flex column so the margins don't collapse into each other. In a block container a bar's bottom margin also collapses into the next block's top margin and the skeleton lands a few pixels short, so give a lone bar an explicit line box (`flex h-4 items-center`) instead of margins. Keep padding off the element that carries that fixed height: with border-box sizing, `h-7 pt-4` is 28px in total, not 16px of padding on a 28px line, and everything below the bar sits 16px too high. Put the padding on a wrapper around the line box.
 9. Large blocks (images, buttons, avatars) get the flat fill too; only text lines animate, or the whole page pulses.
 10. Extract repeated visual primitives (a route line, a label-over-value stat, an icon detail row) as small components that export their own skeleton, and compose the larger skeletons from them. Three hand-measured copies drift apart; one measured primitive stays right everywhere it is used.
-11. Signs of a bad skeleton, all seen in review: a fallback shaped like one variant used for another (one step's skeleton shown for another step), a fixed-height guess such as `h-[34rem]` standing in for a component whose frame could be composed from its real parts, a text fallback that later turns into different text, and a skeleton that lives in a different file from the component it stands in for.
+11. Signs of a bad skeleton, all seen in review: a fallback shaped like one variant used for another (one step's skeleton shown for another step), a fixed-height guess such as `h-[34rem]` standing in for a component whose frame could be composed from its real parts, a text fallback that later turns into different text, and a skeleton that lives in a different file from the component it stands in for, unless that component is a heavy client module (see above).
+12. A fallback is document weight, not only a layout-shift risk. It is real HTML in every cold document, and with Partial Prefetching it is sent again in the inlined prefetch. Keep placeholder class names short, avoid an inline icon per placeholder row, and compose from one measured primitive rather than copies of the same bars. In one large app, fallbacks were about half of a page's markup.
 
 ## Group related components in one file
 
 A card and its grid live in the same file. For example, `genre-card.tsx` exports `GenrePill`, `GenreCard`, `GenreGrid`, `GenreGridSkeleton`. Variants should reuse that skeleton inline instead of exporting alias skeletons. Don't split shared UI primitives prematurely — wait until three call sites need the same shape before extracting.
+
+### A server module imports one client component, not a whole feature
+
+Grouping has a bundle cost when the file is a server module that imports client leaves. Next.js emits a script tag for every client chunk a route's entry reaches, whether the leaf renders or not. A layout that imported one badge from a data module shipped that module's conversation, history and realtime clients on every route below it, hundreds of KB gzipped. Keep one data component per server module (or one file per route), and do not import a client leaf from a file whose other exports are unrelated client components. `references/testing.md` has a guard for this.
+
+Client code reachable from a persistent layout ships with every page under it and is easy to miss in review. Lazy load the parts that are large or that few visitors open (a panel, a modal, an editor) where they render, import small components normally, since each lazy chunk is another request, and give the layout a budget test (see `references/testing.md`). Follow the [Choosing what to lazy load](https://nextjs.org/docs/app/guides/lazy-loading#choosing-what-to-lazy-load) table for the mechanism: load on interaction, preload what is likely to open, `use(browser())` inside `<Suspense>` for a visible component that can only render in the browser, and `next/dynamic` with `ssr: false` only for a module that reads `window` or `document` when imported.
 
 Two sidebar widgets that happen to look similar but render different data shapes are **not** the same component. The visuals diverge as soon as one needs an extra slot.
 
@@ -266,6 +286,17 @@ Prefer one of these shapes:
 - Use a reducer where the same event that changes `filterKey` also clears `selectedItem`.
 
 Effects are for synchronizing with external systems: DOM APIs, subscriptions, timers, browser storage, analytics, or imperative libraries. For state that React can derive or reset structurally, follow [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect).
+
+## Prerender and hidden-route pitfalls
+
+Each of these passes in `next dev` and fails in a production build, a prefetch or a hidden route:
+
+- Build form and label ids with `useId()`. A fixed `id` repeats when a visited route stays mounted in a hidden `<Activity>`.
+- Data loaded in `useEffect` is never part of a prefetch, so an instant route still shows a skeleton on every click. Read it on the server (a cached or private-cached read) and pass it as a prop or a promise.
+- A dynamic `import()` in a server module adds a chunk loader to every route that bundles the module. Measure before lazy-loading server code.
+- `Math.random()` in skeleton widths and clock reads in render (a syntax highlighter that times itself) break prerendering. Use fixed widths, and run such work inside a cached function.
+- A client hook that creates an id or reads the clock on mount fails prerendering. Mount that component on interaction instead, or, when it must be visible on load, render it only in the browser with `use(browser())` inside a `<Suspense>` whose fallback holds its place ([Rendering components only in the browser](https://nextjs.org/docs/app/guides/single-page-applications#rendering-components-only-in-the-browser)).
+- Call `usePathname()` only in a small client leaf. In a root layout or a breadcrumb fallback it reads a pathname that is unknown at prerender for dynamic segments.
 
 ## Mutations
 

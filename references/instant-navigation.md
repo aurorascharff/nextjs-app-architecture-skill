@@ -41,6 +41,20 @@ A per-link prerender advances through static or cached work and stops at uncache
 
 If the live value is handed to a Client Component as a promise, resolve it with `use()` inside a small `<Suspense>` whose fallback preserves the same layout. Persistent navigation chrome belongs in a layout that survives the navigation.
 
+## Budget viewport prefetches
+
+A prefetch downloads the destination's JavaScript and CSS as well as its payload, so every link in the viewport costs client code before any click. On one dashboard a handful of cards fetched close to 1 MB gzipped of other routes' JavaScript, competing with hydration, and a 40-link sidebar prefetched every route on every load. Give each link one of three tiers:
+
+| Tier | Use for |
+| --- | --- |
+| Default viewport prefetch | Ordinary links, and a small tested set of likely next routes (the 5 to 8 most used menu entries). |
+| Intent prefetch (pointer rest, focus, touch start) | Links inside page content, unbounded list rows and the rest of a long menu. |
+| `prefetch={true}` | A bounded set with a known count, such as sibling tabs. |
+
+Build intent prefetch once, as one small link component that follows the [hover-triggered prefetch pattern](https://nextjs.org/docs/app/guides/prefetching#hover-triggered-prefetch), and reuse it for every long-tail link. Before intent, such a link passes `prefetch={false}` when even the destination's App Shell is too costly to fetch for every visible link (a long menu of distinct routes), and leaves the default when only the per-link content is; on intent it switches to `prefetch={true}`. A short delay on pointer rest (around 100 ms) keeps a pointer sweeping across rows from prefetching each one. A component that prefetches from code instead of a `<Link>` calls `router.prefetch(href, { kind: 'full' })` for the same step; a plain `router.prefetch(href)` loads only the App Shell. For a row the user is about to open whose destination defers content with `navigation()`, upgrade the intent step to `'navigation'` (`prefetch={active ? 'navigation' : true}`, or `kind: 'navigation'`). When that deferred content reads request data, each upgraded prefetch is a server render for one user and one link, so keep it to the row under the pointer. See [Optimizing prefetching](https://nextjs.org/docs/app/guides/optimizing-prefetching).
+
+Keep the viewport tier as a list in code and have a test count it (see `references/testing.md`), so a new eager link changes the list in review instead of growing the budget silently.
+
 ## Validating instant navigation
 
 With `cacheComponents` on, Next.js [validates every Page and Default segment in development by default](https://preview.nextjs.org/docs/app/guides/instant-navigation#validate-instant-navigation). You don't add `export const instant` or `experimental.instantInsights` to switch that on — read what it reports and fix it with the rules above: cache the read, or narrow the boundary.
