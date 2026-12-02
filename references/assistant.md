@@ -19,7 +19,8 @@ Disable the panel trigger on the full-page chat route, so one thread is never li
 The chat runtime (the AI client, a markdown renderer, a highlighter, tool and approval cards) is large. Imported by a persistent layout, it ships on every route.
 
 - The trigger and a sized `<aside>` are part of the static shell.
-- The runtime loads through [`next/dynamic`](https://nextjs.org/docs/app/guides/lazy-loading) with `ssr: false`, from a Client Component, with a fallback the same size as the panel.
+- The runtime loads through [`next/dynamic`](https://nextjs.org/docs/app/guides/lazy-loading#loading-on-interaction) from a Client Component when the user first opens the panel, with a fallback the same size as the panel. A component that renders only after an interaction is already left out of prerendering, so it does not need `ssr: false`; add that only when a module it imports reads `window` or `document` on import (see [Rendering components only in the browser](https://nextjs.org/docs/app/guides/single-page-applications#rendering-components-only-in-the-browser)).
+- Share one loader function between `next/dynamic` and the trigger's pointer enter and focus handlers, so the chunk starts downloading on intent and the first open does not wait for it. [Preloading in a hidden `<Activity>`](https://nextjs.org/docs/app/guides/lazy-loading#preloading-before-interaction) downloads the runtime on every visit; use it only when most users open the panel.
 - The trigger renders disabled inside its own `<Suspense>` until access resolves.
 - The panel width is a persisted UI preference restored before paint (`references/app-shell.md`). A plain drag handle is enough; on small screens the panel is a sheet.
 
@@ -30,6 +31,7 @@ Navigating away mid-answer must not lose the stream or the draft.
 - The panel lives in the layout above `children`. No `template.tsx` and no pathname-derived `key` above it, since either remounts it on every navigation.
 - When closed, keep it mounted in `<Activity mode="hidden">` rather than unmounting it.
 - A hidden `<Activity>` cleans up effects, so the stream, the messages and the draft live in a store outside effects (the chat object of the AI library, or an external store), not in effect-owned state.
+- Do not reset panel state unconditionally in an effect cleanup. In development, Strict Mode can run cleanup again when a hidden tree is shown, which discards updates received while it was hidden; reset from the handler that closes the panel or changes the thread instead ([State updated while hidden](https://nextjs.org/docs/app/guides/preserving-ui-state#state-updated-while-hidden)).
 
 ## Split the host context
 
@@ -53,13 +55,14 @@ The assistant should know the open record, the list filter and the selected rows
 ## Transport and rendering
 
 - Stream through a [Route Handler](https://nextjs.org/docs/app/api-reference/file-conventions/route), not a Server Action. [Server Actions are dispatched one at a time per client](https://nextjs.org/docs/app/guides/server-actions#sequential-dispatch-on-the-client), so a long stream would block every other action on the page.
+- A streamed response ends at the route's [`maxDuration`](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/maxDuration), and a client that disconnects loses the rest. When an answer can run longer, or must survive a crash or a reload, run the agent as a [durable background job](https://nextjs.org/docs/app/guides/background-jobs) (for example with Workflow SDK) and stream its progress to the page. `after()` is best-effort and is not retried, so it is not enough for work whose loss would be a bug.
 - The client sends only the latest message. The server loads the authoritative history, so a reload or a second tab resumes the same thread.
 - If response compression buffers the stream, tokens arrive in bursts. Send `Content-Encoding: none` on the stream response, or turn off compression for that route at the proxy, and check that chunks arrive incrementally.
 - Heavy renderers (math, diagrams, syntax highlighting) load as separate chunks behind an error boundary, so one bad block does not break the thread.
 
 ## Tool writes and the page behind the panel
 
-A tool call that writes data can call `revalidateTag()` for server entries, but the page open behind the panel keeps its client data, because the write did not come from that page's action. Have the tool result name the domains it changed, and on the client mark those domains dirty in the same route-to-domain map used for other people's changes (`references/live-updates.md`). The current route then refreshes once if it shows them.
+A tool call in the chat Route Handler that writes data calls [`revalidateTag(tag, { expire: 0 })`](https://nextjs.org/docs/app/api-reference/functions/revalidateTag) for server entries, since `updateTag()` only works in Server Actions. A Route Handler call invalidates server data without refreshing an open page's client cache, so the page behind the panel keeps showing its old data. Have the tool result name the domains it changed, and on the client mark those domains dirty in the same route-to-domain map used for other people's changes (`references/live-updates.md`). The current route then refreshes once if it shows them.
 
 ## Testing
 

@@ -34,6 +34,7 @@ The same map serves other writers that bypass the page, such as an assistant too
 Next.js keeps recently visited routes mounted in a hidden [`<Activity>`](https://nextjs.org/docs/app/guides/preserving-ui-state), and hiding a route cleans up its effects. A subscription opened in an effect therefore leaves and rejoins its channel on every in-app navigation, and each rejoin of a private channel pays authorization and a resync.
 
 - Hold subscriptions in a store outside the route (a module-level client, a provider in a persistent layout) and ref-count them, or delay channel removal for a short linger so hide and show do not leave and rejoin.
+- Do not reset state unconditionally in an effect cleanup, such as clearing an unread marker when the user leaves. In development, Strict Mode can run cleanup again when a hidden route is shown, which discards a signal that arrived while it was hidden. Clear it from the navigation handler instead ([State updated while hidden](https://nextjs.org/docs/app/guides/preserving-ui-state#state-updated-while-hidden)).
 - When a hidden tab wakes, refresh the session before rejoining; a rejoin with an expired token is refused and can look like a permanent denial.
 - The realtime client is large. Load the subscriber with `next/dynamic` after the shell renders instead of importing it into every persistent layout.
 
