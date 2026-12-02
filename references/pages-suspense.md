@@ -303,6 +303,10 @@ Why not plain `react-error-boundary`? It catches Next's framework throws (so `no
 
 Pair component-level boundaries with route-segment [`error.tsx`](https://preview.nextjs.org/docs/app/api-reference/file-conventions/error) for unrecoverable errors; it also receives a `retry` callback.
 
+### Status codes after the shell streams
+
+A `notFound()`, `forbidden()` or `unauthorized()` call inside a Suspense boundary runs after the static shell has started streaming, so the response keeps HTTP 200 while the matching boundary renders in place of the content (Next.js adds a `noindex` tag). A real 404, 403 or 401 needs the decision before the response starts, which blocks the whole page on that read. For signed-in product pages the 200 is usually the right trade: do not move an access or existence check above the shell just to change the status. Keep a blocking check only where the status matters, such as public pages that search engines index. `forbidden()` and `unauthorized()` also need [`experimental.authInterrupts`](https://nextjs.org/docs/app/api-reference/config/next-config-js/authInterrupts). See the "after streaming has started" section of [`notFound()`](https://nextjs.org/docs/app/api-reference/functions/not-found).
+
 ## Layout-level Suspense
 
 Layouts compose feature components the same way pages do. Use `<Suspense>` for slots that fetch data (auth badge, sidebar). App-shell slots are the one place the layout, or the shell component it renders (a header, a sidebar), owns the boundary instead of the page — the slot repeats on every route, so its boundary belongs with the shell:

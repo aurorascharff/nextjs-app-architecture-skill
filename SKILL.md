@@ -90,8 +90,12 @@ Inspect the diff against every invariant — each is checkable by reading the ch
 - [ ] Every `*-queries.ts` starts with `import 'server-only'`; every `*-actions.ts` with `'use server'`.
 - [ ] With `cacheComponents: true`, reusable reads use `'use cache'` / `cacheTag` / `cacheLife`, or `'use cache: private'` / `'use cache: remote'` when appropriate; any dynamic read is intentional and justified.
 - [ ] A personalized shared-cache scope receives trusted, normalized identity values from an uncached feature wrapper; it never reads request APIs or trusts a client-provided identity inside the cache scope.
-- [ ] Reads whose every write calls `updateTag()` use `cacheLife('max')`; a shorter profile is reserved for data that changes outside the app's actions.
-- [ ] Mutations touching cached reads call `updateTag()` / `revalidateTag(..., 'max')` for the matching tags; `refresh()` is not a substitute for tag invalidation.
+- [ ] Shared reads whose every write calls `updateTag()` use `cacheLife('max')`; a shorter profile is reserved for data that changes outside the app's actions.
+- [ ] Private reads set `stale` for the stage they belong to (at least 30 seconds to prefetch, at least 5 minutes for the App Shell), are not nested in another private cache, and leave `notFound()` and `forbidden()` decisions to the uncached caller (a `redirect()` for an ended session may stay in the session read).
+- [ ] Every new read names its render stage (static shell, App Shell, per-link prefetch, navigation) and sits in the earliest one that can hold it.
+- [ ] Each Suspense island makes one payload read, started next to the session read rather than after it.
+- [ ] Mutations touching cached reads call `updateTag()` / `revalidateTag(..., 'max')` for the matching tags; `refresh()` is not a substitute for tag invalidation, and no client `router.refresh()` follows an action whose tags cover the page.
+- [ ] Tag builders in a multi-tenant app include the tenant id, and a read that shows another domain's rows also carries that domain's tag.
 - [ ] `prefetch={true}` is reserved for links users predictably follow, or for rows whose per-link prefetch was made cheap by gating the heavy part behind `unstable_navigation()`.
 - [ ] Action files are named `<folder>-actions.ts`; no entity-owned sub-concept spawned its own folder, and cross-domain product features do not take ownership of entity queries/actions.
 - [ ] Features with both server tags and client query keys define them once in a pure `<domain>-cache.ts`; queries, actions, hydration, query options, and hooks import from it.

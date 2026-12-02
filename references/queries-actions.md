@@ -45,6 +45,16 @@ Use [`cache()`](https://react.dev/reference/react/cache) from React only for **r
 
 `cache()` dedups within a request; `'use cache'` + `cacheTag` (Cache Components) shares results *across* requests. Don't add React `cache()` to a function only because it already uses `'use cache'`; that is double-caching unless you have a separate, proven same-request duplication problem. See `references/cache-components.md`.
 
+## Round trips
+
+"Feature components own their reads" does not mean one query per card. Read literally, it gave one detail page in a large app about 25 database calls in six sequential waves, and a board drag 25 to 35, each paying a network hop and, with row-level security, a policy check. Budget the data layer per Suspense sibling:
+
+- Each island makes one payload read that returns everything it renders, for example one database function that returns JSON. Do not split it into several cached calls or nest a second cached read inside it.
+- Start the payload next to the session read, not after it. A loader that waits for the session or the access check and only then queries pays two round trips in a row; when the payload does not depend on the caller's permissions, start both together and decide access when both return.
+- Two or three small reads are fine on a page people rarely open. Convert it when it becomes hot.
+
+Measure the round trips; render time alone hides them. Count four numbers per render: database calls, waves (calls that run in parallel count as one), token verifications (at most one), and service-role or admin calls (zero for reads made as the user). Expose them outside production through a per-request counter, since a streamed page sends its headers before the reads run, and `Server-Timing` can only cover work done before streaming, such as the proxy. Assert the budgets end to end against `next build` and `next start`, budgeting only navigations that reach the server.
+
 ## Actions
 
 Create `features/<domain>/<domain>-actions.ts`. Mark with `'use server'` at the top. Follow the [Server Actions security guidance](https://preview.nextjs.org/docs/app/guides/server-actions#security), and always:
@@ -92,6 +102,12 @@ export const postTags = {
 ```
 
 A read belongs in the folder whose data it tags. A query over `event` rows that happens to power a venue page still lives in `features/event/`, tagged with the event tags — the page that shows the data doesn't decide where the query lives.
+
+In a multi-tenant app or a large one, tags drift unless their shape is fixed:
+
+- Tag builders take the tenant id (`customers:${organizationId}`, `customer:${organizationId}:${id}`), so one tenant's write never expires another tenant's entries. Ids that can repeat across tenants, such as per-tenant numbers, always carry it.
+- A read that shows another domain's rows (a customer list with each customer's open invoices) also carries that domain's tag, so a write in either domain expires it.
+- One unit test imports every reader's and writer's tag list and fails on a tag that is written but never read, or read but never written. Keeping tags as pure functions in `<domain>-cache.ts` is what makes that test possible.
 
 ### Action file naming
 
