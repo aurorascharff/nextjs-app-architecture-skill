@@ -116,7 +116,7 @@ A card and its grid live in the same file. For example, `genre-card.tsx` exports
 
 Grouping has a bundle cost when the file is a server module that imports client leaves. Next.js emits a script tag for every client chunk a route's entry reaches, whether the leaf renders or not. A layout that imported one badge from a data module shipped that module's conversation, history and realtime clients on every route below it, hundreds of KB gzipped. Keep one data component per server module (or one file per route), and do not import a client leaf from a file whose other exports are unrelated client components. `references/testing.md` has a guard for this.
 
-Client code reachable from a persistent layout ships with every page under it and is easy to miss in review. Load heavy parts with [`next/dynamic`](https://nextjs.org/docs/app/guides/lazy-loading) only where they render, and give the layout a budget test (see `references/testing.md`).
+Client code reachable from a persistent layout ships with every page under it and is easy to miss in review. Lazy load the parts that are large or that few visitors open (a panel, a modal, an editor) where they render, import small components normally, since each lazy chunk is another request, and give the layout a budget test (see `references/testing.md`). Follow the [Choosing what to lazy load](https://nextjs.org/docs/app/guides/lazy-loading#choosing-what-to-lazy-load) table for the mechanism: load on interaction, preload what is likely to open, `use(browser())` inside `<Suspense>` for a visible component that can only render in the browser, and `next/dynamic` with `ssr: false` only for a module that reads `window` or `document` when imported.
 
 Two sidebar widgets that happen to look similar but render different data shapes are **not** the same component. The visuals diverge as soon as one needs an extra slot.
 
@@ -295,7 +295,7 @@ Each of these passes in `next dev` and fails in a production build, a prefetch o
 - Data loaded in `useEffect` is never part of a prefetch, so an instant route still shows a skeleton on every click. Read it on the server (a cached or private-cached read) and pass it as a prop or a promise.
 - A dynamic `import()` in a server module adds a chunk loader to every route that bundles the module. Measure before lazy-loading server code.
 - `Math.random()` in skeleton widths and clock reads in render (a syntax highlighter that times itself) break prerendering. Use fixed widths, and run such work inside a cached function.
-- A client hook that creates an id or reads the clock on mount fails prerendering. Mount that component on interaction instead.
+- A client hook that creates an id or reads the clock on mount fails prerendering. Mount that component on interaction instead, or, when it must be visible on load, render it only in the browser with `use(browser())` inside a `<Suspense>` whose fallback holds its place ([Rendering components only in the browser](https://nextjs.org/docs/app/guides/single-page-applications#rendering-components-only-in-the-browser)).
 - Call `usePathname()` only in a small client leaf. In a root layout or a breadcrumb fallback it reads a pathname that is unknown at prerender for dynamic segments.
 
 ## Mutations

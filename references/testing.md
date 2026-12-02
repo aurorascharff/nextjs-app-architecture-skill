@@ -29,10 +29,12 @@ Assert a mutation through the UI it changes: the row loses its unread marker, th
 
 A fast local database hides a read that is not cached: it resolves before anyone sees a fallback. Make uncached work visible:
 
-- Delay every server-side data request by an environment variable (for example 3 seconds) in the data client, set only for the test run. A cached read is unaffected; an uncached one shows its fallback for the whole delay.
+- Delay every server-side data request by an environment variable (for example 3 seconds) in the data client, set only for the test run. A cached read is unaffected; an uncached one shows its fallback for the whole delay. Do not delay requests with Playwright's `page.route()` instead: registering a handler disables the browser cache, and `next dev` then bypasses server caches and skips Instant Navigation validation, so the test passes without catching a blocking navigation ([Request interception in development](https://nextjs.org/docs/app/guides/testing/playwright#request-interception-in-development)).
 - Time page loads to the commit (`waitUntil: 'commit'` in Playwright), not to the load event, which waits for the streamed document and hides an instant shell.
 - Run these tests without retries. A retry can land on a warm cache and hide the regression.
 - Keep a negative control: a test in which removing the cache directive from one read must make the instant assertion fail. If it still passes, the suite is not testing what it claims.
+
+The delay complements `instant()` and does not replace it. `instant()` assumes a warm cache, releases its pause when a route has no static shell, and lets hydration continue, so it does not measure cold loads or prefetch latency ([Limitations](https://nextjs.org/docs/app/guides/testing/playwright#limitations)). The delayed run covers those.
 
 ## Guard tests
 
@@ -41,7 +43,7 @@ A fast local database hides a read that is not cached: it resolves before anyone
 - No `app/**/page.tsx` or `layout.tsx` imports a `*-queries` module.
 - No `loading.tsx` imports a `'use client'` module that holds state or handlers, which would pull it into the loading segment (see `references/components.md`).
 - A list page does not repeat its `loading.tsx` skeleton in its own `<Suspense>`, outside a short list of known exceptions (see `references/pages-suspense.md`).
-- `fallback={null}` appears only on an allowlist of gates whose successful output is empty.
+- `fallback={null}` appears only on an allowlist of gates whose successful output is empty, matching the [Choosing a fallback](https://nextjs.org/docs/app/guides/streaming#choosing-a-fallback) rule that an empty fallback is for regions where showing nothing is intentional.
 - The viewport-prefetched links are a list in code, and a test fails when the list changes without an update to its expected entries (see `references/instant-navigation.md`).
 - A server module imported by a layout or page reaches no more than a set number of client modules.
 - A walk over the static imports of each persistent layout fails when the client code it reaches exceeds a budget in lines or bytes. Heavy parts load with `next/dynamic` where they render.
