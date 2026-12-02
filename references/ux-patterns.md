@@ -121,7 +121,7 @@ With [`experimental.useOffline`](https://nextjs.org/docs/app/api-reference/confi
 - **One banner per shell.** Render it from the shell layout while [`useOffline()`](https://nextjs.org/docs/app/api-reference/functions/use-offline) is true, as a polite status region (`<output>` or `role="status"`, never `role="alert"`). When it is sticky, publish its height as a CSS variable so sticky headers below it offset by that height instead of sliding under it.
 - **An offline variant of the fallback.** A boundary whose content needs the network (a per-request read, the session island) keeps its shaped fallback and adds one line saying the content loads when the connection returns.
 - **A held submit says it is waiting.** The button keeps its pending state and changes its label to say it will send when the connection returns. Do not re-enable it, which invites a second submit; writes that must not run twice take a submission key (see `references/offline.md`).
-- **No server branch.** `useOffline()` returns `false` on the server and before hydration, so the shell stays static and hydration matches. Do not read `navigator.onLine` in render.
+- **No server branch.** `useOffline()` returns `false` on the server and before hydration, so the shell stays static and hydration matches. Do not read `navigator.onLine` in render. A leaf that needs another changing browser value subscribes with [`useSyncExternalStore` and a server snapshot](https://nextjs.org/docs/app/guides/preventing-flash-before-hydration), so hydration starts from the value the server rendered.
 
 ## Leaving a finished flow
 

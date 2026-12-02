@@ -1,6 +1,6 @@
 # Offline
 
-Decisions for apps that should survive a lost connection: which layer handles which failure, how writes stay safe when they are retried, what a service worker may store in a signed-in app, and how a new build reaches an open tab. Mechanics live in the [offline support guide](https://nextjs.org/docs/app/guides/offline-support), the [`useOffline`](https://nextjs.org/docs/app/api-reference/functions/use-offline) and [`experimental.useOffline`](https://nextjs.org/docs/app/api-reference/config/next-config-js/useOffline) references, and the [Progressive Web Apps guide](https://nextjs.org/docs/app/guides/progressive-web-apps). `useOffline` is experimental in Next.js 16.4.
+Decisions for apps that should survive a lost connection: which layer handles which failure, how writes stay safe when they are retried, what a service worker may store in a signed-in app, and how a new build reaches an open tab. Mechanics live in the [offline support guide](https://nextjs.org/docs/app/guides/offline-support), the [`useOffline`](https://nextjs.org/docs/app/api-reference/functions/use-offline) and [`experimental.useOffline`](https://nextjs.org/docs/app/api-reference/config/next-config-js/useOffline) references, and the [Progressive Web Apps guide](https://nextjs.org/docs/app/guides/progressive-web-apps). `useOffline` is experimental in Next.js 16.5.
 
 ## Three layers, decided separately
 
@@ -56,7 +56,7 @@ An open tab's router keeps the previous build's shells and chunk references unti
 - When a new worker is found, show a prompt. On accept, reload the document.
 - Keep `skipWaiting()` off when the worker stores anything tied to one build. On accept, message the waiting worker to skip waiting and reload on `controllerchange`, with a short timer as a fallback. A worker that stores only immutable build files and the public fallback document may activate at once, because the old tab can still load its own chunks.
 - Register one worker script path per scope. Another script registered for the same scope replaces the registration, so caching and push share one worker.
-- Serve the worker script with `Cache-Control: no-cache` (the PWA guide's header example) so the browser checks for updates on every navigation.
+- Serve the worker script with `Cache-Control: no-cache, no-store, must-revalidate`, as the PWA guide's header example does, so the browser always fetches the newest worker.
 - Do not register the worker under `next dev`. Unregister one left over from a production run and clear its caches, since it serves old chunks against the dev server.
 
 ## UI and tests
