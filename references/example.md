@@ -18,6 +18,8 @@ For the reasoning behind this architecture, read [Component Architecture for Rea
 | 8. Feature folders follow product ownership | `toggleFavorite` stays in `features/track/track-actions.ts`; entity queries such as `searchTracks` and `searchPlaylists` stay with their domains, while `features/search/components/` owns the cross-domain search experience. |
 | 9. Client components import actions directly | `features/track/components/track-interactions.tsx` imports `toggleFavorite` directly. |
 
+next-beats has no sign-in, tenants, locales, feature flags or service worker, so it does not exercise the rules for sessions, private caches, access checks, tenant segments, root params, the proxy or offline support. For those, follow the references and the version-matched Next.js guides rather than looking for an example here.
+
 ## Supporting patterns
 
 | Pattern | File |

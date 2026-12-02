@@ -1,6 +1,6 @@
 # UX patterns
 
-Interaction decisions on top of the architecture: which feedback mechanism to reach for, and the boundary edge-cases that trip agents up. Hook mechanics live in the React / Next docs — linked, not restated. The deeper end-to-end picture is the [Building interactive apps guide](https://preview.nextjs.org/docs/app/guides/interactive-apps).
+Interaction decisions on top of the architecture: which feedback mechanism to reach for, and the boundary edge-cases that trip agents up. Hook mechanics live in the React / Next docs — linked, not restated. The deeper end-to-end picture is the [Building interactive apps guide](https://nextjs.org/docs/app/guides/interactive-apps).
 
 ## Choose the feedback mechanism
 
@@ -10,12 +10,12 @@ Interaction decisions on top of the architecture: which feedback mechanism to re
 | No optimistic fit (filters, sort, navigation) | [`useTransition`](https://react.dev/reference/react/useTransition) + `data-pending` | Put `data-pending` on the pending node; let ancestors react with CSS (`has-data-pending:` for a direct parent, `group-has-data-pending:` further up) so it bubbles without prop drilling. |
 | Errors only the action can find (validation, moderation, a taken slot) | [`useActionState`](https://react.dev/reference/react/useActionState) | Action returns `{ error }` plus the submitted values; render the error inline with `aria-invalid` + `role="alert"`. |
 | Submit disable + spinner | [`useFormStatus`](https://react.dev/reference/react-dom/hooks/useFormStatus) | Call it from a child of `<form>`, not the form component itself. |
-| Selections that live in the URL (filters, wizard steps) | `useOptimistic(draft)` + [`router.replace`](https://preview.nextjs.org/docs/app/api-reference/functions/use-router) inside `startTransition` | The URL is the source of truth; the optimistic draft keeps the control responsive until the server confirms the new search params. Submit the final draft to the action through hidden inputs and re-validate it there. |
+| Selections that live in the URL (filters, wizard steps) | `useOptimistic(draft)` + [`router.replace`](https://nextjs.org/docs/app/api-reference/functions/use-router) inside `startTransition` | The URL is the source of truth; the optimistic draft keeps the control responsive until the server confirms the new search params. Submit the final draft to the action through hidden inputs and re-validate it there. |
 | One-shot result with no visible change | toast | See below. |
 
 ### Name the signal when a subtree has more than one pending source
 
-`data-pending` bubbles through CSS, so every descendant that sets it participates. [`useLinkStatus`](https://preview.nextjs.org/docs/app/api-reference/functions/use-link-status) exposes pending link navigation, which means a broad `group-has-data-pending:` selector can also react to ordinary navigation. When a subtree can be pending for more than one reason, give the reason you are reacting to its own attribute (`data-filtering`, `data-saving`) and key the ancestor off that.
+`data-pending` bubbles through CSS, so every descendant that sets it participates. [`useLinkStatus`](https://nextjs.org/docs/app/api-reference/functions/use-link-status) exposes pending link navigation, which means a broad `group-has-data-pending:` selector can also react to ordinary navigation. When a subtree can be pending for more than one reason, give the reason you are reacting to its own attribute (`data-filtering`, `data-saving`) and key the ancestor off that.
 
 ### Two things to get right with `useOptimistic`
 
@@ -91,7 +91,7 @@ A plain `<form method="get">` uses native browser navigation. Use a client navig
 - **Submit in a transition.** `onSubmit` prevents the default and runs `startTransition(() => router.push(href))`. The submit button's `useFormStatus` spinner already reflects that transition; don't add a second one.
 - **Fade the current results.** Render the results as children of the form's client shell under `data-pending={isPending ? '' : undefined}` with `transition-opacity data-pending:opacity-60`. The old results stay on screen, dimmed, until the new ones commit.
 
-[`next/form`](https://preview.nextjs.org/docs/app/api-reference/components/form) gives a string-action form client navigation and prefetching. Put `useFormStatus` in a child button for pending feedback; use the client shell when the current results should dim.
+[`next/form`](https://nextjs.org/docs/app/api-reference/components/form) gives a string-action form client navigation and prefetching. Put `useFormStatus` in a child button for pending feedback; use the client shell when the current results should dim.
 
 ## Toasts
 
@@ -105,7 +105,7 @@ A plain `<form method="get">` uses native browser navigation. Use a client navig
 
 Gate behind a confirmation dialog whose confirm button owns the pending state, toast `error` from the result, and navigate away only after `{ ok: true }`. Mind two edge cases:
 
-- **Don't use [`redirect()`](https://preview.nextjs.org/docs/app/api-reference/functions/redirect) inside an action when the click/dialog caller must toast, close, or do other success work.** `redirect()` terminates that action path. Return `{ ok: true }` and navigate with `router.push()`. (Form actions are different — see `references/queries-actions.md`.)
+- **Don't use [`redirect()`](https://nextjs.org/docs/app/api-reference/functions/redirect) inside an action when the click/dialog caller must toast, close, or do other success work.** `redirect()` terminates that action path. Return `{ ok: true }` and navigate with `router.push()`. (Form actions are different — see `references/queries-actions.md`.)
 - **Don't wrap the whole action call in `useTransition`** inside the dialog — with view transitions on, that animates the background UI behind the dialog. Track pending with `useState` / `useOptimistic(false)` and reserve `startTransition` for the post-success navigation only.
 
 ## Blocking a write in flight
@@ -116,7 +116,7 @@ If the blocker participates in a route transition, render it from a layout that 
 
 ## Leaving a finished flow
 
-Redirect from the completing action with [`RedirectType.replace`](https://preview.nextjs.org/docs/app/api-reference/functions/redirect#parameters), so the final step is replaced by the result page instead of sitting one swipe behind it. Don't add an "already done, redirect to the result" check unless the product must forbid repeating the flow.
+Redirect from the completing action with [`RedirectType.replace`](https://nextjs.org/docs/app/api-reference/functions/redirect#parameters), so the final step is replaced by the result page instead of sitting one swipe behind it. Don't add an "already done, redirect to the result" check unless the product must forbid repeating the flow.
 
 ## View transitions: portaled / floating UI
 
@@ -128,7 +128,7 @@ A reusable design component (`<ToggleGroup>`, `<BottomNav>`, `<SubmitButton>`) c
 
 ## URL-based pagination
 
-Drive the page number through `searchParams`, render each page as its own `<Suspense>` boundary so pages stream independently, and add "load more" with `<Link scroll={false}>`. See [linking and navigating](https://preview.nextjs.org/docs/app/getting-started/linking-and-navigating).
+Drive the page number through `searchParams`, render each page as its own `<Suspense>` boundary so pages stream independently, and add "load more" with `<Link scroll={false}>`. See [linking and navigating](https://nextjs.org/docs/app/getting-started/linking-and-navigating).
 
 ```tsx
 import { Suspense } from 'react';
@@ -151,7 +151,7 @@ export function Feed({ page = 1 }: { page?: number }) {
 }
 ```
 
-The first page can render in the parent boundary; later pages get their own fallbacks so "load more" streams only the newly requested page. If the URL update should preserve scroll, use [`<Link scroll={false}>`](https://preview.nextjs.org/docs/app/api-reference/components/link).
+The first page can render in the parent boundary; later pages get their own fallbacks so "load more" streams only the newly requested page. If the URL update should preserve scroll, use [`<Link scroll={false}>`](https://nextjs.org/docs/app/api-reference/components/link).
 
 ## Global client state
 
