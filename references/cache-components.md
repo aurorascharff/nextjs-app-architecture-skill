@@ -49,7 +49,7 @@ For personalized output, choose the directive by what the read depends on and wh
 - **Shared `'use cache'`** for data that does not depend on the request, including per-tenant or per-user data the server may store and reuse. Keep request API reads in a thin uncached feature wrapper and pass only trusted, normalized identity values into the cached query or component.
 - **`'use cache: private'`** for a read that uses the caller's request (cookies, a session token, a database query that row-level security filters by the caller) or whose result must not sit in a server store, on a route that should navigate instantly. Choose its `stale` from the rules in [Private caches](#private-caches).
 
-Follow the version-matched [Authentication with Cache Components guide](https://preview.nextjs.org/docs/app/guides/authentication-with-cache-components) for the directive's current semantics.
+Follow the version-matched [Authentication with Cache Components guide](https://nextjs.org/docs/app/guides/authentication-with-cache-components) for the directive's current semantics.
 
 ## Private caches
 
