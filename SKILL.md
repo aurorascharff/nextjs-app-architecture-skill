@@ -68,7 +68,7 @@ Run these in order for build-from-scratch, feature work, or audits. Each step na
    → `references/pages-suspense.md`; with `cacheComponents: true`, also → `references/instant-navigation.md` for which links prefetch and which reads wait for the navigation.
    ✓ Route props become plain values; stable cards/sections wrap Suspense when they set layout; boundaries stay visible at the page.
 7. **Add interaction** (if any): optimistic updates, pending state, toasts, confirmation.
-   → `references/ux-patterns.md`.
+   → `references/ux-patterns.md`; for changes made by other people or by a background writer → `references/live-updates.md`; for an AI chat → `references/assistant.md`.
    ✓ Feedback isn't doubled; optimistic reducers/actions live with the feature; URL/search params own shareable state; client effects synchronize external systems, not derived React state.
 8. **Verify** against the checklist below before declaring done. When the change touches a loading sequence, lock it in with an end-to-end test.
    → `references/testing.md`.
@@ -111,5 +111,7 @@ Inspect the diff against every invariant — each is checkable by reading the ch
 - **`references/cache-components.md`** — the `cacheComponents` decisions: which reads to cache, which directive to use, how to invalidate.
 - **`references/single-page-applications.md`** — client cache decisions: placement, server seeding, Cache Components coordination, hydration, and mutations.
 - **`references/ux-patterns.md`** — interaction decisions: optimistic vs pending vs inline error, toasts, action-prop, confirmations.
+- **`references/live-updates.md`**: other people's changes: realtime messages as signals, scoped and throttled route refreshes, subscriptions across hidden routes, the notification center.
+- **`references/assistant.md`**: an AI chat panel and full-page chat: one runtime, lazy loading, staying mounted across navigations, page context, stream transport.
 - **`references/testing.md`** — end-to-end tests: asserting the loading sequence with `instant()`, locating content across hidden routes, testing mutations.
 - **`references/example.md`** — the next-beats reference app: invariant → file map, for seeing any rule in real code.
