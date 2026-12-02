@@ -39,6 +39,7 @@ The `SKILL.md` overview is always loaded; references split into two zones so the
 - [`references/instant-navigation.md`](references/instant-navigation.md) — `prefetch={true}`, the three render stages and their gates, validating navigations, hidden routes.
 - [`references/cache-components.md`](references/cache-components.md) — `cacheComponents: true`, the static shell, which reads to cache, `'use cache'` variants, `cacheTag` / `cacheLife`, `updateTag` / `revalidateTag`, and `io()` vs `connection()`.
 - [`references/single-page-applications.md`](references/single-page-applications.md) — SPA-style client caching and navigation patterns.
+- [`references/i18n.md`](references/i18n.md): locales and root params under Cache Components, covering the root layout inside the locale segment, the request config, prefix modes, client catalogs, root `generateStaticParams` cost, and not-found files.
 - [`references/ux-patterns.md`](references/ux-patterns.md) — `useOptimistic`, toasts, pending state via `data-pending`, destructive flows, the action-prop pattern, URL pagination, `useFormStatus`.
 
 ## Background reading

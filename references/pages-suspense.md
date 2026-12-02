@@ -77,6 +77,7 @@ Use `Promise.all([params, searchParams])` when both are needed. Avoid nested `.t
 - [`generateMetadata`](https://preview.nextjs.org/docs/app/api-reference/functions/generate-metadata) is a separate entry point, so awaiting `params` there does not require making the page component async. Follow its Cache Components section for static versus streamed metadata behavior.
 - Export [`generateStaticParams`](https://preview.nextjs.org/docs/app/api-reference/functions/generate-static-params) from a `[slug]` page/layout to pre-build a known set of slugs; with `cacheComponents` + `'use cache'` they land in the static shell. It does **not** change the page signature — `params` is still a Promise, still consumed with `params.then()`.
 - A query that can't find its resource calls [`notFound()`](https://preview.nextjs.org/docs/app/api-reference/functions/not-found), which bubbles to the nearest [`not-found.tsx`](https://preview.nextjs.org/docs/app/api-reference/file-conventions/not-found). Don't try/catch it — use [`unstable_rethrow`](https://preview.nextjs.org/docs/app/api-reference/functions/unstable_rethrow) if you must catch nearby.
+- With a dynamic root segment such as `[locale]`, nearly every URL enters the tree, so the not-found files split the work: `global-not-found.tsx` for URLs outside the tree, a `not-found.tsx` plus a `[...rest]` catch-all per shell segment so unknown URLs keep the shell, and the root `not-found.tsx` for a `notFound()` thrown by a shell layout. See `references/i18n.md`.
 
 ## Prefer a page boundary over `loading.tsx`
 
