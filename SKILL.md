@@ -66,6 +66,7 @@ Run these in order for build-from-scratch, feature work, or audits. Each step na
    ✓ Component receives IDs/handles/parsed filters or already-resolved records, not `params`; skeleton is a sibling export at the end; no alias skeleton wrappers.
 6. **Compose the page.** `app/<route>/page.tsx`: synchronous, `params.then()` / `Promise.all(...).then(...)`, place Suspense around data bodies, and wrap the section that can fail independently in an error boundary.
    → `references/pages-suspense.md`; with `cacheComponents: true`, also → `references/instant-navigation.md` for which links prefetch and which reads wait for the navigation.
+   → With sign-in, also `references/authentication.md` for the session read, access decisions and the tenant segment; when the change touches `proxy.ts`, `references/proxy.md`.
    ✓ Route props become plain values; stable cards/sections wrap Suspense when they set layout; boundaries stay visible at the page.
 7. **Add interaction** (if any): optimistic updates, pending state, toasts, confirmation.
    → `references/ux-patterns.md`.
@@ -100,6 +101,9 @@ Inspect the diff against every invariant — each is checkable by reading the ch
 - [ ] Client leaves use `useOptimistic`, transitions, reducers, URL state, or form actions for interaction; they do not call `setState` in effects for derived React state.
 - [ ] Forms whose action can reject input keep what the user typed: the action state returns the submitted values and the fields read them as `defaultValue`.
 - [ ] Mutations validate their input and invalidate the affected data.
+- [ ] No layout awaits a session or access check before `children`; the island that reads protected data decides access, and the app has one private session read that no layout or page duplicates.
+- [ ] Client Components receive only the session fields and the one-tenant permission snapshot they use, never the session object or the policy code.
+- [ ] `proxy.ts` makes no database or network call per request beyond the session refresh, its matcher skips static files, and its redirect guards run on `GET` and `HEAD` only.
 
 ## Reference index
 
@@ -111,5 +115,7 @@ Inspect the diff against every invariant — each is checkable by reading the ch
 - **`references/cache-components.md`** — the `cacheComponents` decisions: which reads to cache, which directive to use, how to invalidate.
 - **`references/single-page-applications.md`** — client cache decisions: placement, server seeding, Cache Components coordination, hydration, and mutations.
 - **`references/ux-patterns.md`** — interaction decisions: optimistic vs pending vs inline error, toasts, action-prop, confirmations.
+- **`references/authentication.md`** — sign-in decisions: one private session read, access in the data island, read and write freshness, permission snapshots, the tenant segment, host flags, sign-in, sign-out and session sync.
+- **`references/proxy.md`** — what `proxy.ts` may do: synchronous work, the matcher, `Server-Timing`, session refresh and prefetches, `GET`/`HEAD` guards.
 - **`references/testing.md`** — end-to-end tests: asserting the loading sequence with `instant()`, locating content across hidden routes, testing mutations.
 - **`references/example.md`** — the next-beats reference app: invariant → file map, for seeing any rule in real code.
