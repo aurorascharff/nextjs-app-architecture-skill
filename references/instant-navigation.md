@@ -52,3 +52,18 @@ To see what actually lands in the initial UI, use the [Navigation Inspector](htt
 ## Hidden routes stay mounted
 
 Next.js keeps recently visited segments mounted inside a hidden [`<Activity>`](https://preview.nextjs.org/docs/app/guides/preserving-ui-state) so their state and scroll survive back and forward navigation. An uncontrolled input in a shared shell can therefore keep a DOM value that no longer matches the URL; sync it from the URL in a layout effect on mount. For what this means when locating elements in tests, see `references/testing.md`.
+
+## Place each read in the earliest stage that can hold it
+
+Every read belongs to one render stage. Put it in the earliest stage that can hold it, because an earlier stage means less work after the click:
+
+| Stage | Rendered | Holds | Example reads |
+| --- | --- | --- | --- |
+| Static shell | At build time, once for everyone | Layouts, headings, skeletons, and public `'use cache'` data | Navigation config, a public catalog, marketing copy |
+| [App Shell](https://nextjs.org/docs/app/glossary#app-shell) | Once per route and browser session, prefetched by a default `<Link>` | Session data in `'use cache: private'` with `stale` of at least 5 minutes | The current user, memberships, chrome that does not depend on the URL |
+| Per-link prefetch | For `prefetch={true}` links, cached per `params` and `searchParams` | Reads keyed by URL data, shared or private with `stale` of at least 30 seconds | A record header, the first page of a filtered list |
+| Navigation | On the click | Uncached and per-request reads, and cacheable work behind `await navigation()` | Presence, live counts, message bodies |
+
+The App Shell never holds URL data: anything read from `params`, `searchParams` or the pathname lands in a per-link prefetch or later. Content behind `await prefetch()` skips the App Shell; content behind `await navigation()` also skips per-link prefetches. See [`prefetch()`](https://nextjs.org/docs/app/api-reference/functions/prefetch) and [`navigation()`](https://nextjs.org/docs/app/api-reference/functions/navigation), and `references/cache-components.md` for the `stale` thresholds of private entries.
+
+When you add a read, name its stage in the review. A read that lands later than its table row allows is the usual reason a navigation shows a skeleton the user did not need to see.

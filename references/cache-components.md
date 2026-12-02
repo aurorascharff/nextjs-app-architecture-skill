@@ -44,13 +44,45 @@ When a flow needs the same data twice — once to *decide* and once to *render* 
 
 Cache the **query** when its result should be reused independently of UI. Cache the **component** when the rendered output is the reusable unit and its props are stable. Usually cache one layer; add a second cache scope only when it has a distinct key, lifetime, or measured rendering benefit. For SWR or TanStack Query hydration, follow `references/single-page-applications.md` and its official guide links rather than defining a separate policy here.
 
-For personalized output that should be shared across server requests, keep request API reads in a thin uncached feature wrapper and pass only trusted, normalized identity values into the cached query or component. Do not choose `'use cache: private'` merely because the result is per-user; follow the version-matched [Authentication with Cache Components guide](https://preview.nextjs.org/docs/app/guides/authentication-with-cache-components) for the directive's current semantics.
+For personalized output, choose the directive by what the read depends on and where the result may be stored:
+
+- **Shared `'use cache'`** for data that does not depend on the request, including per-tenant or per-user data the server may store and reuse. Keep request API reads in a thin uncached feature wrapper and pass only trusted, normalized identity values into the cached query or component.
+- **`'use cache: private'`** for a read that uses the caller's request (cookies, a session token, a database query that row-level security filters by the caller) or whose result must not sit in a server store, on a route that should navigate instantly. Choose its `stale` from the rules in [Private caches](#private-caches).
+
+Follow the version-matched [Authentication with Cache Components guide](https://preview.nextjs.org/docs/app/guides/authentication-with-cache-components) for the directive's current semantics.
+
+## Private caches
+
+[`'use cache: private'`](https://nextjs.org/docs/app/api-reference/directives/use-cache-private) behaves differently from a shared entry in ways that shape an authenticated app:
+
+- In a production build a private entry is reused inside one request and kept in the browser's router cache for its `stale` time. It is never stored on the server between requests, so a hard load, a reload, `router.refresh()` and every action response run it again. `next dev` keeps private entries in memory and serves them stale, so judge request counts and timing on `next build` and `next start`.
+- Only `stale` matters. `revalidate` and `expire` have no server entry to act on, and every built-in profile, `'max'` included, has a `stale` of 5 minutes. Define a custom profile when a private entry should stay in the browser longer.
+- `stale` decides which render stage can hold the entry: under 30 seconds it is left out of prefetches, from 30 seconds it can be prefetched per link, and from 5 minutes it can join the route's [App Shell](https://nextjs.org/docs/app/glossary#app-shell). The route's client stale time is the shortest of its entries, so one short-lived entry shortens the whole route.
+- Set the lifetime once, in the scope that owns the entry. A helper that takes a `life` argument and also calls `cacheLife` inside the same scope keeps the shorter of the two.
+- Do not nest private caches. Each scope starts with its own isolated [`React.cache`](https://nextjs.org/docs/app/api-reference/directives/use-cache#reactcache-isolation), so a session read deduplicated with `React.cache()` outside runs again inside every private scope that needs it. Read the session in one private entry and pass what it returns, or read the page's data in one private entry that does both.
+- Do not call `notFound()`, `redirect()`, `forbidden()` or `unauthorized()` inside the cache scope. Return an empty or denied result from the cached read and let the uncached caller decide, so the decision is not stored with the entry.
+- A result that a sign-in or token refresh would change (an expired or failed session) gets `stale` of 0, so a prefetched shell does not keep a signed-out view.
+
+## Data clients inside a cache scope
+
+A database or auth client built for a browser session does work that a cache scope must not do:
+
+- Create a server client inside `'use cache'` without session persistence or automatic token refresh (in Supabase: `persistSession: false` and `autoRefreshToken: false`, or an `accessToken` callback). Otherwise each client starts a refresh timer on the server.
+- Read claims with a call that never refreshes the token during render. A Server Component cannot write the new cookie, so a refresh there is lost or spends a single-use refresh token. Refresh the session in the proxy and read the stored claims in render.
+- Return a result object from a cached loader instead of throwing a typed error. Thrown errors lose their class and fields when they cross a cache boundary in production builds, while a returned `{ data, error }` survives.
+- Pass [`cacheSignal()`](https://react.dev/reference/react/cacheSignal) to clients that accept an `AbortSignal`, so a render that is abandoned cancels its queries.
+
+## Keep what crosses to the client small
+
+With Partial Prefetching the runtime prefetch is inlined in the document, so every prop passed to a Client Component is serialized twice: once in the page payload and once in the embedded prefetch stream. Pass the fields the client renders, not the whole record or session. Scope per-user data such as a permission snapshot to the tenant in the URL, so it does not grow with the user's memberships. When a prop is large, capture a document and confirm it appears no more often than expected.
 
 ## Keep a synchronous value out of the shell
 
 You usually don't need this. A query that reads `cookies()`/`headers()` or awaits a DB/`fetch` inside `<Suspense>` already stays out of the shell on its own. Only a *synchronous* request-time read (`new Date()`, `Math.random()`, a sync sqlite read) needs help: `await` [`io()`](https://preview.nextjs.org/docs/app/api-reference/functions/io) before it, with the caller inside `<Suspense>`.
 
 Prefer `io()` over [`connection()`](https://preview.nextjs.org/docs/app/api-reference/functions/connection): both exclude what follows from the shell, but `connection()` blocks prefetches while `io()` stays prefetchable. Reach for `connection()` only when rendering must wait for a real user request.
+
+Session code is the case that is easy to miss. Auth libraries compare the token's expiry with `Date.now()` inside the library, often after reading `cookies()` (Supabase's `getClaims()` does). A runtime prefetch resolves the cookies and then reaches the clock read, which fails the prerender, so an earlier `cookies()` call does not make it safe. Await `io()` in the uncached caller before the session read, not inside the private cache, where `io()` resolves immediately. Do not use `connection()` here: it would keep the whole subtree out of every prefetch.
 
 ### A live async layer needs its own boundary
 
@@ -60,6 +92,8 @@ For an async read that must be fresh on every request (stock, presence, a live c
 
 When every write to a read goes through the app's actions and each one calls `updateTag()` for it, the lifetime is only a fallback for changes made outside the app, so use `cacheLife('max')`. Pick a shorter profile only for data that changes somewhere no action can tag: an upstream API, another service writing to the same database, a value that ages on its own. Match it to how stale that data may get.
 
+This applies to shared entries. A private entry has no server lifetime, and `'max'` gives it the same 5 minute `stale` as every other built-in profile; see [Private caches](#private-caches).
+
 ## Decide how to invalidate
 
 - [`updateTag(tag)`](https://preview.nextjs.org/docs/app/api-reference/functions/updateTag) — in **server actions**, when the user should see the result immediately (read-your-own-writes). Requires the query to carry a matching `cacheTag`.
@@ -67,6 +101,16 @@ When every write to a read goes through the app's actions and each one calls `up
 - [`refresh()`](https://preview.nextjs.org/docs/app/api-reference/functions/refresh) — re-render the current route for the current user. Use it for deliberately dynamic reads with no tag; don't use it instead of `updateTag()` for cached reads.
 
 Tag, cache, invalidate: the `cacheTag` in the query and the `updateTag` in the action use the same string and live in the same feature folder.
+
+A Route Handler that receives a webhook or a cron call cannot use `updateTag()`. Use `revalidateTag(tag, { expire: 0 })` when the next request must not see the old data, and `'max'` when serving it once more while it refreshes is acceptable.
+
+### Who sees the change
+
+Each invalidation reaches a different audience:
+
+- **The acting tab.** An action that calls `updateTag()` or `refresh()` already sends the re-rendered page in its response and clears that browser's router cache. Do not call `router.refresh()` on the client afterwards; it fetches the page a second time. Keep a client refresh only where no tag covers the changed data, and list those call sites so they stay deliberate.
+- **Other open sessions.** Tags and `refresh()` never reach another browser. Other users, and the same user in another tab, keep their prefetched App Shell and private entries until `stale` runs out. When their view must follow a change made elsewhere (a role change, a teammate's edit), send a signal over a realtime channel or a poll and call `router.refresh()` there: throttled, skipped while the tab is hidden or a field has focus, and skipping the tab's own writes.
+- **Changes from outside the app.** A database trigger or another service calling a webhook expires shared server entries, but not private entries in browsers or pages already open. Database-driven invalidation needs both legs: the webhook for shared entries and a realtime signal for open tabs.
 
 ### Choose remote caching from observed hit rate
 
