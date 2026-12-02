@@ -68,7 +68,7 @@ Run these in order for build-from-scratch, feature work, or audits. Each step na
    → `references/pages-suspense.md`; with `cacheComponents: true`, also → `references/instant-navigation.md` for which links prefetch and which reads wait for the navigation.
    ✓ Route props become plain values; stable cards/sections wrap Suspense when they set layout; boundaries stay visible at the page.
 7. **Add interaction** (if any): optimistic updates, pending state, toasts, confirmation.
-   → `references/ux-patterns.md`.
+   → `references/ux-patterns.md`; with `experimental.useOffline` or a service worker, also → `references/offline.md`.
    ✓ Feedback isn't doubled; optimistic reducers/actions live with the feature; URL/search params own shareable state; client effects synchronize external systems, not derived React state.
 8. **Verify** against the checklist below before declaring done. When the change touches a loading sequence, lock it in with an end-to-end test.
    → `references/testing.md`.
@@ -100,6 +100,7 @@ Inspect the diff against every invariant — each is checkable by reading the ch
 - [ ] Client leaves use `useOptimistic`, transitions, reducers, URL state, or form actions for interaction; they do not call `setState` in effects for derived React state.
 - [ ] Forms whose action can reject input keep what the user typed: the action state returns the submitted values and the fields read them as `defaultValue`.
 - [ ] Mutations validate their input and invalidate the affected data.
+- [ ] With `experimental.useOffline`, a write that must not run twice takes a submission key created when the user submits; a service worker stores no navigations, RSC payloads or API responses.
 
 ## Reference index
 
@@ -111,5 +112,6 @@ Inspect the diff against every invariant — each is checkable by reading the ch
 - **`references/cache-components.md`** — the `cacheComponents` decisions: which reads to cache, which directive to use, how to invalidate.
 - **`references/single-page-applications.md`** — client cache decisions: placement, server seeding, Cache Components coordination, hydration, and mutations.
 - **`references/ux-patterns.md`** — interaction decisions: optimistic vs pending vs inline error, toasts, action-prop, confirmations.
+- **`references/offline.md`**: lost connections: the connectivity, service worker and local data layers, safe retried writes, a service worker cache policy for signed-in apps, and updates.
 - **`references/testing.md`** — end-to-end tests: asserting the loading sequence with `instant()`, locating content across hidden routes, testing mutations.
 - **`references/example.md`** — the next-beats reference app: invariant → file map, for seeing any rule in real code.

@@ -24,3 +24,12 @@ Next.js keeps recently visited segments mounted in a hidden [`<Activity>`](https
 A test that stars, archives, replies or creates data changes what later tests see. Run such suites with one worker against a seeded database, and re-seed before a run rather than trying to undo each change. Cached reads outlive the rows they came from, so a re-seed under a running dev server produces mixed data; start the server fresh, which is what a Playwright `webServer` does.
 
 Assert a mutation through the UI it changes: the row loses its unread marker, the count in the sidebar drops, the reply becomes the newest message. Optimistic state settles into server state, so wait for the server-confirmed result (`toHaveCount`, `toHaveAttribute`) rather than the intermediate one.
+
+## Offline
+
+Test offline behavior against `next build` and `next start`. Service workers usually skip registration under `next dev`, and the [offline support guide](https://nextjs.org/docs/app/guides/offline-support#testing) says dev mode is not a reliable reference, so an offline test there passes without checking anything.
+
+1. Build and start the app, then sign in.
+2. Check that the manifest loads and the service worker is active with the expected scope.
+3. Go offline with the browser context (Playwright's `context.setOffline(true)`). Assert that the banner appears, that a prefetched link still renders its shell, and that a submitted form shows its waiting state.
+4. Go back online. Assert that the pending navigation and the held action finish without a reload, and that the action ran once.

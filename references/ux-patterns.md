@@ -114,6 +114,15 @@ Reserve a full-screen blocker for a write that must not be double-submitted or a
 
 If the blocker participates in a route transition, render it from a layout that survives the navigation and verify the exact animation in the browser. Follow the official React [`<ViewTransition>` reference](https://react.dev/reference/react/ViewTransition) and the companion [React View Transitions skill](https://github.com/vercel-labs/agent-skills/tree/main/skills/react-view-transitions) for transition mechanics; this skill only decides where the persistent UI belongs.
 
+## A lost connection
+
+With [`experimental.useOffline`](https://nextjs.org/docs/app/api-reference/config/next-config-js/useOffline), navigations, prefetches and Server Actions wait for the connection instead of failing, which looks the same as a slow server. Tell the user which one it is.
+
+- **One banner per shell.** Render it from the shell layout while [`useOffline()`](https://nextjs.org/docs/app/api-reference/functions/use-offline) is true, as a polite status region (`<output>` or `role="status"`, never `role="alert"`). When it is sticky, publish its height as a CSS variable so sticky headers below it offset by that height instead of sliding under it.
+- **An offline variant of the fallback.** A boundary whose content needs the network (a per-request read, the session island) keeps its shaped fallback and adds one line saying the content loads when the connection returns.
+- **A held submit says it is waiting.** The button keeps its pending state and changes its label to say it will send when the connection returns. Do not re-enable it, which invites a second submit; writes that must not run twice take a submission key (see `references/offline.md`).
+- **No server branch.** `useOffline()` returns `false` on the server and before hydration, so the shell stays static and hydration matches. Do not read `navigator.onLine` in render.
+
 ## Leaving a finished flow
 
 Redirect from the completing action with [`RedirectType.replace`](https://preview.nextjs.org/docs/app/api-reference/functions/redirect#parameters), so the final step is replaced by the result page instead of sitting one swipe behind it. Don't add an "already done, redirect to the result" check unless the product must forbid repeating the flow.

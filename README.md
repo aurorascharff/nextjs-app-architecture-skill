@@ -40,6 +40,7 @@ The `SKILL.md` overview is always loaded; references split into two zones so the
 - [`references/cache-components.md`](references/cache-components.md) — `cacheComponents: true`, the static shell, which reads to cache, `'use cache'` variants, `cacheTag` / `cacheLife`, `updateTag` / `revalidateTag`, and `io()` vs `connection()`.
 - [`references/single-page-applications.md`](references/single-page-applications.md) — SPA-style client caching and navigation patterns.
 - [`references/ux-patterns.md`](references/ux-patterns.md) — `useOptimistic`, toasts, pending state via `data-pending`, destructive flows, the action-prop pattern, URL pagination, `useFormStatus`.
+- [`references/offline.md`](references/offline.md): `useOffline`, safe retried writes, a service worker cache policy for signed-in apps, update prompts, offline UI and tests.
 
 ## Background reading
 
