@@ -34,6 +34,11 @@ The `SKILL.md` overview is always loaded; references split into two zones so the
 - [`references/testing.md`](references/testing.md) — end-to-end tests: the loading sequence with `instant()`, hidden routes, mutations.
 - [`references/example.md`](references/example.md) — next-beats invariant map and supporting patterns.
 
+**Authenticated apps** (load when the app has sign-in or a proxy):
+
+- [`references/authentication.md`](references/authentication.md) — one private session read, access decided in the data island, read and write freshness, permission snapshots, the tenant URL segment, host-scoped flags, sign-in, sign-out and session sync across tabs.
+- [`references/proxy.md`](references/proxy.md) — synchronous in-memory proxy work, an explicit matcher, `Server-Timing`, session refresh and prefetch requests, and redirect guards on `GET` and `HEAD`.
+
 **Instant Apps** (opt-in, load only when optimizing for instant-feeling apps):
 
 - [`references/instant-navigation.md`](references/instant-navigation.md) — `prefetch={true}`, the three render stages and their gates, validating navigations, hidden routes.

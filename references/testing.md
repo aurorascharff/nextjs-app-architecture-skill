@@ -13,6 +13,10 @@ For an initial load, the callback wraps `page.goto()`. For a client navigation, 
 
 Do not assert on skeletons. A fallback can be replaced before the assertion runs, and its text or shape is an implementation detail. Assert on the content that replaces it.
 
+## Build the test target with the testing API
+
+`instant()` runs against `next start` through the testing API that [`experimental.exposeTestingApiInProductionBuild`](https://nextjs.org/docs/app/api-reference/config/next-config-js/exposeTestingApiInProductionBuild) adds to a build. Gate the flag on an environment variable that only the test build sets, and never set it for a deploy. The flag is read at `next build`, so setting the variable only for `next start` adds nothing; without the API, `instant()` cannot pause request-time content and its assertions stop proving the loading sequence.
+
 ## Locate content by what the user sees
 
 Prefer roles and names (`getByRole('heading', { name })`, `getByRole('button', { name })`) over test ids. When a test id is needed for a data-dependent body, put it on the feature component's root element, not in the page, so pages can be recomposed without touching tests.
