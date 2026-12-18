@@ -1,21 +1,26 @@
 ---
 name: nextjs-app-architecture
-description: Build or audit Next.js 16 App Router apps using a next-beats-style React Server Components architecture. Use when scaffolding a new app, adding a feature, reviewing an existing app, refactoring route-loader-shaped pages into feature-owned async server components, deciding where queries/actions/components live, keeping pages synchronous with `params.then()`, placing Suspense boundaries, choosing the client/server boundary, designing skeletons, preventing CLS, or enabling Cache Components. Also use when the user asks about RSC composition, components receiving IDs instead of route params, `'use cache'`, `cacheTag`, `updateTag`, static-shell prerendering, or making an app easier for AI agents to modify.
+description: Build a new Next.js 16+ App Router app with Aurora Scharff's Next Beats architecture, extend a feature that already follows it, or compare an existing app with this architecture when the user asks for an audit or adoption. Covers feature-owned server reads, synchronous page composition, Suspense boundaries, and co-located skeletons.
 license: MIT
 metadata:
   author: aurorascharff
-  version: "1.4.1"
+  version: "1.4.2"
 ---
 
 # Next.js App Architecture
 
-A workflow for building and auditing Next.js 16+ App Router apps so they follow one consistent, feature-sliced RSC architecture like `next-beats`.
+These are Aurora Scharff's preferred conventions for Next.js App Router apps. Use Next Beats as the reference implementation.
 
-**Follow the workflow below step by step** — it produces the invariants by construction. Load the reference a step names for the decision it depends on. Get framework _mechanics_ (API signatures, config options, hook contracts) from the linked docs — don't restate or improvise them. Links for canary-only Next.js APIs use `preview.nextjs.org`.
+## Scope the change
 
-## Prerequisite
+- **New app or explicit adoption.** For a new app using this architecture, start with `create-next-app` unless the user chose a starter. For a requested migration, apply the workflow within the routes or features the user named.
+- **Incremental work.** Follow the conventions of the surrounding code. A change to one feature can use a local Suspense boundary or fix a waterfall without reorganizing adjacent features.
+- **Audit.** Report findings with file locations, the user-visible effect, and the smallest suggested change. An audit alone ends with recommendations.
+- **Before expanding the scope**, explain what would change, which routes or features it affects, and the trade-off. Ask whether the user wants that work and wait for their answer. Examples include moving several features, converting unrelated pages, enabling Cache Components across an existing app, or replacing a data source. Proceed directly when the user already requested that specific change.
 
-Before changing a Next.js app, make sure the project is set up for AI agents to read version-matched docs. Follow the [AI Coding Agents guide](https://preview.nextjs.org/docs/app/guides/ai-agents): prefer the project's `AGENTS.md` / bundled docs, and create or refresh them when missing. Then use this skill for architecture decisions.
+## Check the installed version
+
+Read the project's `AGENTS.md` and check the installed `next` version before choosing an API or config flag. Next.js 16.2+ ships matching docs in `node_modules/next/dist/docs/`. On 16.5+, `next dev` manages the docs instructions by default. For older versions, use the version-specific setup in the [AI Coding Agents guide](https://nextjs.org/docs/app/guides/ai-agents).
 
 ## Architecture target
 
@@ -27,9 +32,7 @@ Build pages that describe the loading experience, not pages that act like route 
 - When server tags and client query keys describe the same feature data, a pure feature-local cache contract owns those identities.
 - Stable chrome, wrappers, and skeletons preserve layout: cards/panels stay outside Suspense, and fallbacks swap only the data-dependent body.
 
-## Invariants (what every change must satisfy)
-
-The non-negotiables. The workflow produces them; the final check verifies them.
+## Conventions for code adopting this architecture
 
 1. **Pages compose, they never fetch.** A page/layout imports feature components and places `<Suspense>`. No queries or domain logic inline. Tiny route-local control-flow helpers are allowed only when they exist to place a boundary around `connection()`, `redirect()`, or a resolved route prop.
 2. **Pages stay synchronous.** Use `params.then()` / `searchParams.then()` or `Promise.all([params, searchParams]).then(...)`, never `await params` at the top — so chrome paints into the static shell and only data-dependent sections suspend.
@@ -45,13 +48,10 @@ The non-negotiables. The workflow produces them; the final check verifies them.
 
 ## Workflow
 
-Run these in order for build-from-scratch, feature work, or audits. Each step names the reference to consult and the check it must pass.
+Use the steps relevant to the agreed change. For an audit, use them as review criteria.
 
-1. **Choose mode.**
-   - **Build from scratch:** sketch routes, real domain nouns, static shell, and expected loading groups before writing code.
-   - **Audit/refactor:** scan current `app/` pages first; list every async page, page-level query import, route prop leak, missing Suspense boundary, and feature folder mismatch.
-     → `references/example.md` for the target shape; `references/feature-folders.md` for placement.
-     ✓ You know whether you are creating the architecture or converting loader-shaped code into it.
+1. **Identify the routes and loading groups in scope.** For a new feature, sketch its domain, static chrome, and independently loading sections. For a refactor, identify which current reads or boundaries cause the problem the user wants to solve.
+   → `references/example.md` for the Next Beats implementation and `references/feature-folders.md` for placement.
 2. **Place the work.** Decide the feature folder before writing anything.
    → `references/feature-folders.md` (decision tree + merge rules).
    ✓ A real domain, a cross-domain product experience, or folded into the right parent.
@@ -76,7 +76,7 @@ Run these in order for build-from-scratch, feature work, or audits. Each step na
 
 ## Verify before done
 
-Inspect the diff against every invariant — each is checkable by reading the changed files:
+Check the items that apply to the changed code, the installed version, and the features enabled in the app.
 
 - [ ] No page/layout imports a `*-queries` file or defines reusable domain UI inline; any inline helper is route-local control flow only.
 - [ ] Every page with params is synchronous and uses `params.then()` / `searchParams.then()` / `Promise.all([params, searchParams]).then(...)`.
@@ -86,13 +86,13 @@ Inspect the diff against every invariant — each is checkable by reading the ch
 - [ ] Every component has its real `*Skeleton` in the same file, at the end; no tiny skeleton aliases just to pass props.
 - [ ] Skeleton and content are the same height (measured), section headings sit outside the boundary, and sections that can be empty reserve their space.
 - [ ] Sections below a variable-height section are nested sibling boundaries inside it, not awaited by it and not passed through it as children.
-- [ ] `unstable_prefetch()` / `unstable_navigation()` are awaited in the component before its query call; no wrapper query exists just to hold the gate.
+- [ ] `prefetch()` / `navigation()` are awaited in the component before its query call; no wrapper query exists just to hold the gate.
 - [ ] Every `*-queries.ts` starts with `import 'server-only'`; every `*-actions.ts` with `'use server'`.
 - [ ] With `cacheComponents: true`, reusable reads use `'use cache'` / `cacheTag` / `cacheLife`, or `'use cache: private'` / `'use cache: remote'` when appropriate; any dynamic read is intentional and justified.
 - [ ] A personalized shared-cache scope receives trusted, normalized identity values from an uncached feature wrapper; it never reads request APIs or trusts a client-provided identity inside the cache scope.
 - [ ] Reads whose every write calls `updateTag()` use `cacheLife('max')`; a shorter profile is reserved for data that changes outside the app's actions.
 - [ ] Mutations touching cached reads call `updateTag()` / `revalidateTag(..., 'max')` for the matching tags; `refresh()` is not a substitute for tag invalidation.
-- [ ] `prefetch={true}` is reserved for links users predictably follow, or for rows whose per-link prefetch was made cheap by gating the heavy part behind `unstable_navigation()`.
+- [ ] `prefetch={true}` is reserved for links users predictably follow, or for rows whose per-link prefetch was made cheap by gating the heavy part behind `navigation()`.
 - [ ] Action files are named `<folder>-actions.ts`; no entity-owned sub-concept spawned its own folder, and cross-domain product features do not take ownership of entity queries/actions.
 - [ ] Features with both server tags and client query keys define them once in a pure `<domain>-cache.ts`; queries, actions, hydration, query options, and hooks import from it.
 - [ ] Feature-local client-support files sit in the smallest fitting place: query options at the feature root, `use-*` hook wrappers in `hooks/`, leaf components in `components/`, and shared support only after real cross-feature reuse.
@@ -112,4 +112,4 @@ Inspect the diff against every invariant — each is checkable by reading the ch
 - **`references/single-page-applications.md`** — client cache decisions: placement, server seeding, Cache Components coordination, hydration, and mutations.
 - **`references/ux-patterns.md`** — interaction decisions: optimistic vs pending vs inline error, toasts, action-prop, confirmations.
 - **`references/testing.md`** — end-to-end tests: asserting the loading sequence with `instant()`, locating content across hidden routes, testing mutations.
-- **`references/example.md`** — the next-beats reference app: invariant → file map, for seeing any rule in real code.
+- **`references/example.md`** — Next Beats demo, source files, and the test for its track-page loading sequence.

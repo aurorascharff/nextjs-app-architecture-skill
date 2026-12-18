@@ -13,7 +13,7 @@ Pages in `app/` import feature components and place `<Suspense>` boundaries. The
 
 ## Page function signatures
 
-Type page and layout functions with the auto-generated `PageProps<'/route'>` / `LayoutProps<'/route'>` helpers — no import, regenerated on `next dev` / `next build` / `next typegen`. See [route type helpers](https://preview.nextjs.org/docs/app/api-reference/config/typescript#route-type-helpers).
+Type page and layout functions with the auto-generated `PageProps<'/route'>` / `LayoutProps<'/route'>` helpers — no import, regenerated on `next dev` / `next build` / `next typegen`. See [route type helpers](https://nextjs.org/docs/app/api-reference/config/typescript#route-aware-type-helpers).
 
 ```tsx
 export default function PostPage({ params }: PageProps<'/post/[id]'>) { /* ... */ }
@@ -23,7 +23,7 @@ Don't hand-write `{ params: Promise<{ id: string }> }` — the generated types s
 
 ## Keep pages synchronous
 
-This skill keeps the page synchronous and composes `params.then()` inside `<Suspense>` instead of awaiting route props at the top. The same structure is shown in the official [interactive apps guide](https://preview.nextjs.org/docs/app/guides/interactive-apps#step-1-stream-slow-data-with-suspense): static page chrome can return first while the resolved subtree suspends and streams.
+This skill keeps the page synchronous and composes `params.then()` inside `<Suspense>` instead of awaiting route props at the top. The same structure is shown in the official [interactive apps guide](https://nextjs.org/docs/app/guides/interactive-apps#step-1-stream-slow-data-with-suspense): static page chrome can return first while the resolved subtree suspends and streams.
 
 ```tsx
 import { Suspense } from 'react';
@@ -74,13 +74,13 @@ Use `Promise.all([params, searchParams])` when both are needed. Avoid nested `.t
 
 ### Metadata, static params, and `notFound()`
 
-- [`generateMetadata`](https://preview.nextjs.org/docs/app/api-reference/functions/generate-metadata) is a separate entry point, so awaiting `params` there does not require making the page component async. Follow its Cache Components section for static versus streamed metadata behavior.
-- Export [`generateStaticParams`](https://preview.nextjs.org/docs/app/api-reference/functions/generate-static-params) from a `[slug]` page/layout to pre-build a known set of slugs; with `cacheComponents` + `'use cache'` they land in the static shell. It does **not** change the page signature — `params` is still a Promise, still consumed with `params.then()`.
-- A query that can't find its resource calls [`notFound()`](https://preview.nextjs.org/docs/app/api-reference/functions/not-found), which bubbles to the nearest [`not-found.tsx`](https://preview.nextjs.org/docs/app/api-reference/file-conventions/not-found). Don't try/catch it — use [`unstable_rethrow`](https://preview.nextjs.org/docs/app/api-reference/functions/unstable_rethrow) if you must catch nearby.
+- [`generateMetadata`](https://nextjs.org/docs/app/api-reference/functions/generate-metadata) is a separate entry point, so awaiting `params` there does not require making the page component async. Follow its Cache Components section for static versus streamed metadata behavior.
+- Export [`generateStaticParams`](https://nextjs.org/docs/app/api-reference/functions/generate-static-params) from a `[slug]` page/layout to pre-build a known set of slugs; with `cacheComponents` + `'use cache'` they land in the static shell. It does **not** change the page signature — `params` is still a Promise, still consumed with `params.then()`.
+- A query that can't find its resource calls [`notFound()`](https://nextjs.org/docs/app/api-reference/functions/not-found), which bubbles to the nearest [`not-found.tsx`](https://nextjs.org/docs/app/api-reference/file-conventions/not-found). Don't try/catch it — use [`unstable_rethrow`](https://nextjs.org/docs/app/api-reference/functions/unstable_rethrow) if you must catch nearby.
 
 ## Prefer a page boundary over `loading.tsx`
 
-This skill prefers a boundary in the page next to the `params.then()` / `searchParams.then()` it covers. That keeps the fallback beside the JSX it stands in for and lets sibling sections reveal together or separately. Use the [`loading.tsx` convention](https://preview.nextjs.org/docs/app/api-reference/file-conventions/loading) when a segment-level fallback is the intended loading unit.
+This skill prefers a boundary in the page next to the `params.then()` / `searchParams.then()` it covers. That keeps the fallback beside the JSX it stands in for and lets sibling sections reveal together or separately. Use the [`loading.tsx` convention](https://nextjs.org/docs/app/api-reference/file-conventions/loading) when a segment-level fallback is the intended loading unit.
 
 ## The page owns the Suspense boundary
 
@@ -171,7 +171,7 @@ Verify both direct visits and client navigations: the neutral outer fallback sho
 
 ## Audit smells
 
-When auditing an existing app, flag and fix these first:
+When auditing the requested routes, report where these patterns cause a loading or layout problem. During an agreed refactor, apply the corresponding fix within its scope:
 
 - `export default async function Page(...)` that only awaits `params`, `searchParams`, or page-level queries.
 - `import { getSomething } from '@/features/.../*-queries'` inside `app/**/page.tsx` or `layout.tsx`.
@@ -248,7 +248,7 @@ The same applies to feature-level skeleton aliases. If a variant only passes pro
 
 ## Error boundaries
 
-Wrap the section that can fail on its own (the part below the fold, a secondary panel) in a Next.js-aware error boundary so it doesn't take down the page. Don't wrap every boundary: when the main content fails there is nothing useful left to show, and route-segment `error.tsx` handles it. Build it on [`catchError`](https://preview.nextjs.org/docs/app/api-reference/functions/catchError) from `next/error` (its `ErrorInfo` gives you a `retry()` that re-fetches server data) — it understands Next's control-flow throws (`notFound()`, `redirect()`, `unauthorized()`, `forbidden()`) and won't swallow them. Place the boundary around the suspending section, in the page:
+Wrap the section that can fail on its own (the part below the fold, a secondary panel) in a Next.js-aware error boundary so it doesn't take down the page. Don't wrap every boundary: when the main content fails there is nothing useful left to show, and route-segment `error.tsx` handles it. Build it on [`catchError`](https://nextjs.org/docs/app/api-reference/functions/catchError) from `next/error` (its `ErrorInfo` gives you a `retry()` that re-fetches server data) — it understands Next's control-flow throws (`notFound()`, `redirect()`, `unauthorized()`, `forbidden()`) and won't swallow them. Place the boundary around the suspending section, in the page:
 
 ```tsx
 <ErrorBoundary title="Replies didn't load">
@@ -301,7 +301,7 @@ Keep this logic directly in `ErrorFallback`; a separate retry-button abstraction
 
 Why not plain `react-error-boundary`? It catches Next's framework throws (so `notFound()` never reaches `not-found.tsx`), and its reset doesn't re-fetch server data. Background: [Error Handling in Next.js with catchError](https://aurorascharff.no/posts/error-handling-in-nextjs-with-catch-error/).
 
-Pair component-level boundaries with route-segment [`error.tsx`](https://preview.nextjs.org/docs/app/api-reference/file-conventions/error) for unrecoverable errors; it also receives a `retry` callback.
+Pair component-level boundaries with route-segment [`error.tsx`](https://nextjs.org/docs/app/api-reference/file-conventions/error) for unrecoverable errors; it also receives a `retry` callback.
 
 ## Layout-level Suspense
 
@@ -338,7 +338,7 @@ Fixes:
 - Move headings **outside** boundaries when their position depends on data above them.
 - For unknown-height top sections, group everything below in one boundary so siblings stream together.
 
-To audit CLS, use the React DevTools Suspense panel to pin each boundary in its loading state and check vertical positions. The Next.js [instant navigation guide](https://preview.nextjs.org/docs/app/guides/instant-navigation#visualize-loading-states-with-the-nextjs-devtools) documents this workflow alongside the Navigation Inspector.
+To audit CLS, use the React DevTools Suspense panel to pin each boundary in its loading state and check vertical positions. The Next.js [instant navigation guide](https://nextjs.org/docs/app/guides/instant-navigation#visualize-loading-states-with-the-nextjs-devtools) documents this workflow alongside the Navigation Inspector.
 
 Pending indicators are part of CLS too. A spinner inserted into a button widens it and an `auto` grid column moves everything beside it; give such buttons a fixed width that fits the spinner. A chip or badge that appears with data (a count, a countdown) gets a pill-shaped skeleton of the same height.
 
