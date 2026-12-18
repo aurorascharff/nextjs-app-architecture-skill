@@ -2,7 +2,7 @@
 
 Aurora Scharff’s preferred architecture for Next.js 16+ App Router apps. It draws on [Component Architecture for React Server Components](https://aurorascharff.no/posts/component-architecture-for-react-server-components/) and the [Next Beats music player](https://next-beats.dev).
 
-Use the skill for a new app, a feature that already follows these conventions, or an audit against them. In an existing app, an audit produces recommendations. The agent asks before broadening an incremental change into a cross-feature refactor or an app-wide caching migration.
+Use the skill to build a new app, add or refactor a feature with this architecture, or audit existing routes against it. The architecture rules apply throughout the requested implementation. An audit reports deviations for review. The agent asks before expanding the work to unrelated features or an app-wide caching migration.
 
 ## Install
 

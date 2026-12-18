@@ -1,6 +1,6 @@
 ---
 name: nextjs-app-architecture
-description: Build a new Next.js 16+ App Router app with Aurora Scharff's Next Beats architecture, extend a feature that already follows it, or compare an existing app with this architecture when the user asks for an audit or adoption. Covers feature-owned server reads, synchronous page composition, Suspense boundaries, and co-located skeletons.
+description: Build new Next.js 16+ App Router apps with Aurora Scharff's Next Beats architecture, add or refactor features using that architecture, or audit existing routes against it. Use for feature-owned server reads and actions, synchronous page composition, page-owned Suspense boundaries, and co-located skeletons when the project or user has chosen these patterns.
 license: MIT
 metadata:
   author: aurorascharff
@@ -13,9 +13,9 @@ These are Aurora Scharff's preferred conventions for Next.js App Router apps. Us
 
 ## Scope the change
 
-- **New app or explicit adoption.** For a new app using this architecture, start with `create-next-app` unless the user chose a starter. For a requested migration, apply the workflow within the routes or features the user named.
-- **Incremental work.** Follow the conventions of the surrounding code. A change to one feature can use a local Suspense boundary or fix a waterfall without reorganizing adjacent features.
-- **Audit.** Report findings with file locations, the user-visible effect, and the smallest suggested change. An audit alone ends with recommendations.
+- **New app, feature, or refactor using this architecture.** Apply the invariants below throughout the requested work. For a new app, start with `create-next-app` unless the user chose a starter. A request to refactor a route using this skill includes the feature files needed to complete it, even when neighboring routes use a different layout.
+- **Incremental work in an existing app.** Where the project has adopted this architecture, apply it to new and changed feature code. Elsewhere, follow local conventions for ordinary fixes unless the user asks to use this architecture. A pending-state fix, for example, can stay in the affected button.
+- **Audit.** Check the requested routes and features against every applicable invariant. Report each deviation with its location and suggested correction. Explain an observed loading or layout effect when there is one. An audit alone ends with recommendations.
 - **Before expanding the scope**, explain what would change, which routes or features it affects, and the trade-off. Ask whether the user wants that work and wait for their answer. Examples include moving several features, converting unrelated pages, enabling Cache Components across an existing app, or replacing a data source. Proceed directly when the user already requested that specific change.
 
 ## Check the installed version
@@ -32,7 +32,7 @@ Build pages that describe the loading experience, not pages that act like route 
 - When server tags and client query keys describe the same feature data, a pure feature-local cache contract owns those identities.
 - Stable chrome, wrappers, and skeletons preserve layout: cards/panels stay outside Suspense, and fallbacks swap only the data-dependent body.
 
-## Conventions for code adopting this architecture
+## Architecture invariants
 
 1. **Pages compose, they never fetch.** A page/layout imports feature components and places `<Suspense>`. No queries or domain logic inline. Tiny route-local control-flow helpers are allowed only when they exist to place a boundary around `connection()`, `redirect()`, or a resolved route prop.
 2. **Pages stay synchronous.** Use `params.then()` / `searchParams.then()` or `Promise.all([params, searchParams]).then(...)`, never `await params` at the top — so chrome paints into the static shell and only data-dependent sections suspend.
@@ -48,7 +48,7 @@ Build pages that describe the loading experience, not pages that act like route 
 
 ## Workflow
 
-Use the steps relevant to the agreed change. For an audit, use them as review criteria.
+For implementation, follow the steps in order and use each step's check to verify the result. Conditional steps apply when the feature needs them. For an audit, use the same checks as review criteria.
 
 1. **Identify the routes and loading groups in scope.** For a new feature, sketch its domain, static chrome, and independently loading sections. For a refactor, identify which current reads or boundaries cause the problem the user wants to solve.
    → `references/example.md` for the Next Beats implementation and `references/feature-folders.md` for placement.
@@ -76,7 +76,7 @@ Use the steps relevant to the agreed change. For an audit, use them as review cr
 
 ## Verify before done
 
-Check the items that apply to the changed code, the installed version, and the features enabled in the app.
+Before calling an implementation complete, fix every unmet invariant in the agreed work. Check API-specific items against the installed version and enabled features.
 
 - [ ] No page/layout imports a `*-queries` file or defines reusable domain UI inline; any inline helper is route-local control flow only.
 - [ ] Every page with params is synchronous and uses `params.then()` / `searchParams.then()` / `Promise.all([params, searchParams]).then(...)`.

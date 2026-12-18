@@ -171,7 +171,7 @@ Verify both direct visits and client navigations: the neutral outer fallback sho
 
 ## Audit smells
 
-When auditing the requested routes, report where these patterns cause a loading or layout problem. During an agreed refactor, apply the corresponding fix within its scope:
+In an architecture audit, check the requested routes for each of these patterns. Report structural findings even when the page loads quickly. In a requested refactor, correct them within the agreed scope.
 
 - `export default async function Page(...)` that only awaits `params`, `searchParams`, or page-level queries.
 - `import { getSomething } from '@/features/.../*-queries'` inside `app/**/page.tsx` or `layout.tsx`.
