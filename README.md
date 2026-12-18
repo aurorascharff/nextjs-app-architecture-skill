@@ -1,6 +1,8 @@
 # Next.js App Architecture Skill
 
-An agent skill for building or auditing Next.js 16+ App Router apps. It packages the patterns from [Component Architecture for React Server Components](https://aurorascharff.no/posts/component-architecture-for-react-server-components/) and the [next-beats](https://github.com/vercel-labs/next-beats) reference app into a form AI coding agents can load and apply.
+Aurora Scharff’s preferred architecture for Next.js 16+ App Router apps. It draws on [Component Architecture for React Server Components](https://aurorascharff.no/posts/component-architecture-for-react-server-components/) and the [Next Beats music player](https://next-beats.dev).
+
+Use the skill to build a new app, add or refactor a feature with this architecture, or audit existing routes against it. The architecture rules apply throughout the requested implementation. An audit reports deviations for review. The agent asks before expanding the work to unrelated features or an app-wide caching migration.
 
 ## Install
 
@@ -19,7 +21,7 @@ npx skills add aurorascharff/nextjs-app-architecture-skill
 
 ## Documentation
 
-The skill preserves the opinionated architecture rules and project-tested edge cases. Framework mechanics come from the project's version-matched Next.js docs, following the [AI Coding Agents guide](https://preview.nextjs.org/docs/app/guides/ai-agents), rather than being redefined here. Canary-only APIs link to `preview.nextjs.org`.
+The references link to the published Next.js docs. For the APIs available in a particular app, use the docs bundled with its installed version. [AI Coding Agents guide](https://nextjs.org/docs/app/guides/ai-agents)
 
 ## References
 
@@ -32,7 +34,7 @@ The `SKILL.md` overview is always loaded; references split into two zones so the
 - [`references/components.md`](references/components.md) — async server components, skeletons without alias wrappers, client boundary, promise + `use()`, single-use helpers, polling.
 - [`references/pages-suspense.md`](references/pages-suspense.md) — page composition, `PageProps` / `LayoutProps`, `params.then()`, Suspense placement, CLS prevention, error boundaries.
 - [`references/testing.md`](references/testing.md) — end-to-end tests: the loading sequence with `instant()`, hidden routes, mutations.
-- [`references/example.md`](references/example.md) — next-beats invariant map and supporting patterns.
+- [`references/example.md`](references/example.md) — Next Beats source files and the test for its track-page loading sequence.
 
 **Instant Apps** (opt-in, load only when optimizing for instant-feeling apps):
 
@@ -48,7 +50,6 @@ The `SKILL.md` overview is always loaded; references split into two zones so the
 - [Building Design Components with Action Props using Async React](https://aurorascharff.no/posts/building-design-components-with-action-props-using-async-react/)
 - [Error Handling in Next.js with catchError](https://aurorascharff.no/posts/error-handling-in-nextjs-with-catch-error/)
 - [Avoiding Server Component Waterfall Fetching with React 19 cache()](https://aurorascharff.no/posts/avoiding-server-component-waterfall-fetching-with-react-19-cache/)
-- [next16-social-media](https://github.com/aurorascharff/next16-social-media) — demo app applying these patterns.
 
 **Companion skill:** [React View Transitions](https://github.com/vercel-labs/agent-skills/tree/main/skills/react-view-transitions).
 
