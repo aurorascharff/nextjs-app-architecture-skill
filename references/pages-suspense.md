@@ -324,6 +324,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
 
 `AuthGate` is the feature's server half: it reads the current user and renders `AuthGateClient`, which decides whether to show the dialog. The layout imports the component, not the query (see "Server half, client half" in `references/components.md`).
 
+The layout itself never awaits a session or access check before `children`: a layout does not re-render on client navigation and does not stop child segments from rendering, and the await would hold every child route behind it. Access is decided in the island that reads the protected data; see `references/authentication.md`.
+
 ## CLS prevention
 
 Layout shift happens when:
