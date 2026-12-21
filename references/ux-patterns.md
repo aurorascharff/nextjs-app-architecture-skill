@@ -93,6 +93,15 @@ A plain `<form method="get">` uses native browser navigation. Use a client navig
 
 [`next/form`](https://nextjs.org/docs/app/api-reference/components/form) gives a string-action form client navigation and prefetching. Put `useFormStatus` in a child button for pending feedback; use the client shell when the current results should dim.
 
+## URL state under prerendering and hidden routes
+
+Filters, tabs, and sort orders that live in the URL meet two behaviors under Cache Components:
+
+- **The first render has no search params.** A prerendered shell is built without them, so a client control renders its default first and must read the URL again after hydration. The default must be a valid state on its own, not a placeholder that breaks when shown.
+- **Hidden routes keep stale state.** A route the user left stays mounted in a hidden [`<Activity>`](https://nextjs.org/docs/app/guides/preserving-ui-state), so its React state is whatever it was when hidden. When code needs to know whether the URL holds a value now, read `location.search` (or `useSearchParams()`), not state copied from it earlier.
+
+Remembered list state (the last filters, stored in `localStorage`) is restored after hydration, and only when the URL carries none of the remembered keys, so a shared link always wins. It is never read in server, prerender, or prefetch output.
+
 ## Toasts
 
 - **Toast only on error** when an optimistic UI already shows the result. A success toast next to an optimistic checkmark is double feedback.
@@ -113,6 +122,15 @@ Gate behind a confirmation dialog whose confirm button owns the pending state, t
 Reserve a full-screen blocker for a write that must not be double-submitted or abandoned (confirm, pay), rather than ordinary link navigation. While it is pending, replace the action buttons with the progress indicator so nothing is left to click.
 
 If the blocker participates in a route transition, render it from a layout that survives the navigation and verify the exact animation in the browser. Follow the official React [`<ViewTransition>` reference](https://react.dev/reference/react/ViewTransition) and the companion [React View Transitions skill](https://github.com/vercel-labs/agent-skills/tree/main/skills/react-view-transitions) for transition mechanics; this skill only decides where the persistent UI belongs.
+
+## A lost connection
+
+With [`experimental.useOffline`](https://nextjs.org/docs/app/api-reference/config/next-config-js/useOffline), navigations, prefetches and Server Actions wait for the connection instead of failing, which looks the same as a slow server. Tell the user which one it is.
+
+- **One banner per shell.** Render it from the shell layout while [`useOffline()`](https://nextjs.org/docs/app/api-reference/functions/use-offline) is true, as a polite status region (`<output>` or `role="status"`, never `role="alert"`). When it is sticky, publish its height as a CSS variable so sticky headers below it offset by that height instead of sliding under it.
+- **An offline variant of the fallback.** A boundary whose content needs the network (a per-request read, the session island) keeps its shaped fallback and adds one line saying the content loads when the connection returns.
+- **A held submit says it is waiting.** The button keeps its pending state and changes its label to say it will send when the connection returns. Do not re-enable it, which invites a second submit; writes that must not run twice take a submission key (see `references/offline.md`).
+- **No server branch.** `useOffline()` returns `false` on the server and before hydration, so the shell stays static and hydration matches. Do not read `navigator.onLine` in render. A leaf that needs another changing browser value subscribes with [`useSyncExternalStore` and a server snapshot](https://nextjs.org/docs/app/guides/preventing-flash-before-hydration), so hydration starts from the value the server rendered.
 
 ## Leaving a finished flow
 

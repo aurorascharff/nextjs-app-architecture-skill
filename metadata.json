@@ -15,6 +15,8 @@
     "https://nextjs.org/docs/app/guides/migrating-to-cache-components",
     "https://nextjs.org/docs/app/guides/authentication-with-cache-components",
     "https://nextjs.org/docs/app/guides/interactive-apps",
+    "https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/ensureStatic",
+    "https://nextjs.org/docs/app/guides/ai-agents#skills-for-multi-step-workflows",
     "https://nextjs.org/docs/app/guides/client-side-data-fetching/tanstack-query",
     "https://nextjs.org/docs/app/guides/client-side-data-fetching/swr",
     "https://aurorascharff.no/posts/component-architecture-for-react-server-components/",

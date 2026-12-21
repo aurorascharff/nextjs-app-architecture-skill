@@ -19,7 +19,11 @@ Type page and layout functions with the auto-generated `PageProps<'/route'>` / `
 export default function PostPage({ params }: PageProps<'/post/[id]'>) { /* ... */ }
 ```
 
-Don't hand-write `{ params: Promise<{ id: string }> }` — the generated types stay in sync with the route (catch-all, optional segments). Route handlers use `RouteContext<'/api/...'>`. `typedRoutes: true` is a *separate* feature (statically-typed `href`s), not the source of these helpers.
+Don't hand-write `{ params: Promise<{ id: string }> }` — the generated types stay in sync with the route (catch-all, optional segments). Route handlers use `RouteContext<'/api/...'>`. The route literal leaves out route group folders: `app/(marketing)/layout.tsx` takes `LayoutProps<'/'>`, and `app/(marketing)/blog/[slug]/page.tsx` takes `PageProps<'/blog/[slug]'>`. `typedRoutes: true` is a *separate* feature (statically-typed `href`s), not the source of these helpers.
+
+### Typed hrefs and typecheck time
+
+With [`typedRoutes`](https://nextjs.org/docs/app/api-reference/config/typescript#statically-typed-links), write literal and template hrefs inline; they check fast. When the href is already typed (a `Route` prop, a value returned by a helper), pass the type argument instead of letting the compiler infer the route from it: `<Link<string> href={href}>`, `router.push<string>(href)`, `redirect<string>(href)`. Inferring from a typed value is expensive, and with hidden root segments in every pattern one call site can add minutes, or gigabytes of memory, to `tsc`. Type a router parameter as `ReturnType<typeof useRouter>`. An i18n library's `Link` and router usually take plain strings and bypass typed routes, so wrap them once with `Route` hrefs. Time the typecheck after adding a call site of a new shape.
 
 ## Keep pages synchronous
 
@@ -76,11 +80,22 @@ Use `Promise.all([params, searchParams])` when both are needed. Avoid nested `.t
 
 - [`generateMetadata`](https://nextjs.org/docs/app/api-reference/functions/generate-metadata) is a separate entry point, so awaiting `params` there does not require making the page component async. Follow its Cache Components section for static versus streamed metadata behavior.
 - Export [`generateStaticParams`](https://nextjs.org/docs/app/api-reference/functions/generate-static-params) from a `[slug]` page/layout to pre-build a known set of slugs; with `cacheComponents` + `'use cache'` they land in the static shell. It does **not** change the page signature — `params` is still a Promise, still consumed with `params.then()`.
+  - Next.js 16.5 ships `unstable_paramMatching` and `unstable_generateParamMatching` segment exports, which decide what a param value that was not prerendered does: `not-found`, `blocking`, `fallback` or `dynamic`. They have no docs page in 16.5.0, so treat them as unstable and read their typings before using them. For a multi-tenant app the useful shape is a `not-found` locale param and a `fallback` tenant param.
 - A query that can't find its resource calls [`notFound()`](https://nextjs.org/docs/app/api-reference/functions/not-found), which bubbles to the nearest [`not-found.tsx`](https://nextjs.org/docs/app/api-reference/file-conventions/not-found). Don't try/catch it — use [`unstable_rethrow`](https://nextjs.org/docs/app/api-reference/functions/unstable_rethrow) if you must catch nearby.
+- With a dynamic root segment such as `[locale]`, nearly every URL enters the tree, so the not-found files split the work: `global-not-found.tsx` for URLs outside the tree, a `not-found.tsx` plus a `[...rest]` catch-all per shell segment so unknown URLs keep the shell, and the root `not-found.tsx` for a `notFound()` thrown by a shell layout. See `references/i18n.md`.
 
 ## Prefer a page boundary over `loading.tsx`
 
 This skill prefers a boundary in the page next to the `params.then()` / `searchParams.then()` it covers. That keeps the fallback beside the JSX it stands in for and lets sibling sections reveal together or separately. Use the [`loading.tsx` convention](https://nextjs.org/docs/app/api-reference/file-conventions/loading) when a segment-level fallback is the intended loading unit.
+
+### Keep a shaped `loading.tsx` for cold navigations into dynamic routes
+
+A cold hard navigation into a dynamic segment (a tenant route, a record detail) can wait on the layout with nothing to paint, and page boundaries do not help until the page renders. A shaped `loading.tsx` per segment covers that gap. Warm navigations still stream through the page boundaries, and do not show the loader when the client cache already holds the island.
+
+- The segment loader renders the same skeleton component as the page fallback, never a generic spinner, so one change touches one component.
+- When a page has a single data island whose fallback would be that same skeleton, drop the page's own `<Suspense>` and let `loading.tsx` be the boundary. Otherwise the skeleton is sent twice in every document; in one large app, removing the duplicate cut a list page by 30 KB and 47 of 106 skeleton nodes. Keep a page boundary for an extra island with a different fallback, or for chrome the loader does not repeat.
+- Do not thicken a shared parent `loading.tsx` to hide a missing segment loader. A coarse parent loader flashes the wrong panel between sibling tabs.
+- Revisit these loaders when Partial Prefetching covers cold navigations to dynamic segments in the installed version.
 
 ## The page owns the Suspense boundary
 
@@ -154,6 +169,28 @@ All three fetches start at once. The outer boundary waits only for `Message`; `R
 
 Content that shares the first section's reveal (a reply form under a message body) can live in the same component as that section; anything with its own latency goes in a nested sibling boundary.
 
+### Children go into one tree
+
+Do not pass `children` into both a boundary's `fallback` and its resolved content, a shape tab and shell wrappers use to read route state inside the boundary:
+
+```tsx
+// Wrong: the page renders and serializes twice
+<Suspense fallback={<Tabs active={null}>{children}</Tabs>}>
+  <TabsWithRouteState>{children}</TabsWithRouteState>
+</Suspense>
+```
+
+React renders and serializes `children` once for each place it appears; in one app the duplicated list was hundreds of KB on several tabbed routes. Keep `children` outside the boundary and suspend only the strip that needs `useSearchParams()` or the pathname:
+
+```tsx
+<>
+  <Suspense fallback={<TabStripSkeleton />}>
+    <TabStrip />
+  </Suspense>
+  {children}
+</>
+```
+
 ### Persistent chrome renders above the boundary
 
 Chrome that should survive a data load (a section header, a toolbar) is replaced every time the boundary resolves if it renders inside it. Render it as a sibling above the boundary. Client state shared between the chrome and the data below it lives in a provider that wraps both. It resets from a prop compared during render (see `references/components.md`), not a `key`, which would remount the chrome and the boundary with it; key only the boundary whose content should restart. A control inside the chrome that needs the data gets its own small `<Suspense>`, with the same control disabled as the fallback.
@@ -198,6 +235,8 @@ async function LoginRedirect() {
   return <LoginForm />;
 }
 ```
+
+A route alias that never depends on data or the session (`/home` to `/`, an old path to its new one) is not a page. Put it in [`redirects()`](https://nextjs.org/docs/app/api-reference/config/next-config-js/redirects) in `next.config.ts`, which answers before rendering. A page whose only job is `redirect()` still costs a server render, and the router may prefetch it before the click. Keep `redirect()` in pages and components for redirects that depend on data or the session.
 
 Do not move a helper like this into a feature folder just to satisfy a blanket "no inline components" rule. It is not domain UI and it is not a reusable feature component; extracting it creates noise. Keep the cookie/session read inside the data-access helper (`redirectIfAuthenticated`, `verifyAuth`, etc.) rather than importing a feature query into the page.
 
@@ -245,6 +284,11 @@ The same applies to feature-level skeleton aliases. If a variant only passes pro
 8. **Never `fallback={null}` for visible UI.** If a boundary covers UI, give it a real shaped fallback, or group it with a sibling boundary that already has the correct fallback.
 9. **If the top section's final height is unknown, group the following sections** in the same boundary so they reveal together and don't jump underneath.
 10. **Optional sections that may render nothing** (a "your next item" card, a promo slot) sit above other content only if the empty state reserves the same height as the filled state and the skeleton. Otherwise put the section last, or group what follows into its boundary.
+11. **One skeleton per boundary level.** When a segment `loading.tsx` or an outer boundary already shows a section's shape, drop the inner boundary or give it a light placeholder. Do not render a full-page skeleton under a section skeleton. In one large app a list skeleton was sent four times (segment loader, page fallback, inner component, inlined prefetch), and about half of one page's markup was fallback.
+
+### Warm navigations paint cached content
+
+Skeletons are for cold, uncached data. A private-cached read with a `stale` of at least 30 seconds sits in the client router cache, so a sibling-tab or repeat navigation inside that window can paint the cached rows at once. Do not undo that by remounting the boundary: a `key` on the boundary, or on a provider wrapped around it, flashes a skeleton over data the user just saw. Key the leaf that must reset (see `references/components.md`). Check sibling tabs and repeat visits in a production build: none should show a data-island skeleton.
 
 ## Error boundaries
 
@@ -303,6 +347,10 @@ Why not plain `react-error-boundary`? It catches Next's framework throws (so `no
 
 Pair component-level boundaries with route-segment [`error.tsx`](https://nextjs.org/docs/app/api-reference/file-conventions/error) for unrecoverable errors; it also receives a `retry` callback.
 
+### Status codes after the shell streams
+
+A `notFound()`, `forbidden()` or `unauthorized()` call inside a Suspense boundary runs after the static shell has started streaming, so the response keeps HTTP 200 while the matching boundary renders in place of the content (Next.js adds a `noindex` tag). A real 404, 403 or 401 needs the decision before the response starts, which blocks the whole page on that read. For signed-in product pages the 200 is usually the right trade: do not move an access or existence check above the shell just to change the status. Keep a blocking check only where the status matters, such as public pages that search engines index. `forbidden()` and `unauthorized()` also need [`experimental.authInterrupts`](https://nextjs.org/docs/app/api-reference/config/next-config-js/authInterrupts). See the "after streaming has started" section of [`notFound()`](https://nextjs.org/docs/app/api-reference/functions/not-found).
+
 ## Layout-level Suspense
 
 Layouts compose feature components the same way pages do. Use `<Suspense>` for slots that fetch data (auth badge, sidebar). App-shell slots are the one place the layout, or the shell component it renders (a header, a sidebar), owns the boundary instead of the page — the slot repeats on every route, so its boundary belongs with the shell:
@@ -324,6 +372,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
 
 `AuthGate` is the feature's server half: it reads the current user and renders `AuthGateClient`, which decides whether to show the dialog. The layout imports the component, not the query (see "Server half, client half" in `references/components.md`).
 
+The layout itself never awaits a session or access check before `children`: a layout does not re-render on client navigation and does not stop child segments from rendering, and the await would hold every child route behind it. Access is decided in the island that reads the protected data; see `references/authentication.md`.
+
 ## CLS prevention
 
 Layout shift happens when:
@@ -339,6 +389,8 @@ Fixes:
 - For unknown-height top sections, group everything below in one boundary so siblings stream together.
 
 To audit CLS, use the React DevTools Suspense panel to pin each boundary in its loading state and check vertical positions. The Next.js [instant navigation guide](https://nextjs.org/docs/app/guides/instant-navigation#visualize-loading-states-with-the-nextjs-devtools) documents this workflow alongside the Navigation Inspector.
+
+Skeleton markup is also document weight: every fallback ships in each cold document and again in the inlined prefetch (see the checklist in `references/components.md`).
 
 Pending indicators are part of CLS too. A spinner inserted into a button widens it and an `auto` grid column moves everything beside it; give such buttons a fixed width that fits the spinner. A chip or badge that appears with data (a count, a countdown) gets a pill-shaped skeleton of the same height.
 

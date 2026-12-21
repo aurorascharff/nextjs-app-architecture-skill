@@ -20,7 +20,17 @@ These are Aurora Scharff's preferred conventions for Next.js App Router apps. Us
 
 ## Check the installed version
 
-Read the project's `AGENTS.md` and check the installed `next` version before choosing an API or config flag. Next.js 16.2+ ships matching docs in `node_modules/next/dist/docs/`. On 16.5+, `next dev` manages the docs instructions by default. For older versions, use the version-specific setup in the [AI Coding Agents guide](https://nextjs.org/docs/app/guides/ai-agents).
+Read the project's `AGENTS.md` and check the installed `next` version before choosing an API or config flag. Next.js 16.2+ ships matching docs in `node_modules/next/dist/docs/`. On 16.5+, `next dev` manages the docs instructions by default. Check `next.config.ts` against the baseline in `references/config.md`. For older versions, use the version-specific setup in the [AI Coding Agents guide](https://nextjs.org/docs/app/guides/ai-agents).
+
+## Use with
+
+This skill owns structure: where code lives, where boundaries go, and the decisions the docs leave open. The [official Next.js skills](https://nextjs.org/docs/app/guides/ai-agents#skills-for-multi-step-workflows) own the rest:
+
+- `next-cache-components-adoption` and `next-partial-prefetching-adoption` own migrating an existing app to Cache Components and Partial Prefetching.
+- `next-cache-components-optimizer` and `next-partial-prefetching-optimizer` own measuring and improving what a route shows instantly. `next-bundle-optimizer` owns client bundle size.
+- `next-performance` owns diagnosing a slow app: server request latency through Request Insights, with bundle problems routed to `next-bundle-optimizer`.
+- `next-dev-loop` owns the dev server loop: reading errors, logs and the browser.
+- [`next upgrade --agent`](https://nextjs.org/docs/app/guides/upgrading/agent-upgrade) (experimental) owns version upgrades, and `next upgrade --ci` schedules them as a GitHub Actions workflow.
 
 ## Architecture target
 
@@ -39,7 +49,7 @@ Build pages that describe the loading experience, not pages that act like route 
 3. **Feature components receive IDs, not route props.** Resolve `params` / `searchParams` at the page boundary and pass plain values (`id`, `slug`, `query`) into features.
 4. **Async server component is the default.** `'use client'` only for hooks, event handlers, or browser APIs — and only on leaves, never on parents of server content.
 5. **The page owns the Suspense boundary; the feature owns the skeleton.** Features never pre-wrap themselves in `<Suspense>`; stable wrappers/cards/chrome wrap the boundary instead of being duplicated in fallback and final content.
-6. **Skeletons live in the same file as the component**, exported alongside it, defined at the end. `Feed` and `FeedSkeleton` are siblings.
+6. **Skeletons live in the same file as the component**, exported alongside it, defined at the end. `Feed` and `FeedSkeleton` are siblings. A heavy `'use client'` module is the exception: its skeleton goes in a sibling server file so a fallback does not pull the module in.
 7. **Queries live in `<domain>-queries.ts`** (`import 'server-only'`); **actions live in `<domain>-actions.ts`** (`'use server'`). The file name matches the folder, even for sub-concepts.
 8. **Feature folders follow product ownership.** Entity-owned sub-concepts (favorite, like, vote, bookmark) fold into their parent. A route-level experience that composes multiple domains may own its UI and state in a separate feature while each domain keeps its queries and actions.
 9. **Client components import actions directly** — never receive a server action as a prop just to call it.
@@ -66,13 +76,17 @@ For implementation, follow the steps in order and use each step's check to verif
    ✓ Component receives IDs/handles/parsed filters or already-resolved records, not `params`; skeleton is a sibling export at the end; no alias skeleton wrappers.
 6. **Compose the page.** `app/<route>/page.tsx`: synchronous, `params.then()` / `Promise.all(...).then(...)`, place Suspense around data bodies, and wrap the section that can fail independently in an error boundary.
    → `references/pages-suspense.md`; with `cacheComponents: true`, also → `references/instant-navigation.md` for which links prefetch and which reads wait for the navigation.
+   → With sign-in, also `references/authentication.md` for the session read, access decisions and the tenant segment; when the change touches `proxy.ts`, `references/proxy.md`.
+   → For a persistent layout (header, sidebar, badges, theme, persisted preferences), `references/app-shell.md`; with a locale or other dynamic root segment, `references/i18n.md` for root params, the request config and not-found files.
    ✓ Route props become plain values; stable cards/sections wrap Suspense when they set layout; boundaries stay visible at the page.
 7. **Add interaction** (if any): optimistic updates, pending state, toasts, confirmation.
-   → `references/ux-patterns.md`.
+   → `references/ux-patterns.md`; for changes made by other people or by a background writer, `references/live-updates.md`; for an AI chat, `references/assistant.md`; with `experimental.useOffline` or a service worker, `references/offline.md`.
    ✓ Feedback isn't doubled; optimistic reducers/actions live with the feature; URL/search params own shareable state; client effects synchronize external systems, not derived React state.
 8. **Verify** against the checklist below before declaring done. When the change touches a loading sequence, lock it in with an end-to-end test.
    → `references/testing.md`.
-   ✓ The test asserts which content is available before uncached work resolves, using visibility-aware locators.
+   When a route's instant UI is thinner than expected, run `next-cache-components-optimizer` or `next-partial-prefetching-optimizer`. When a loading segment, layout or shared server module grows its client output, compare named [`next analyze --snapshot`](https://nextjs.org/docs/app/api-reference/cli/next#next-analyze-options) captures before and after the change, or run `next-bundle-optimizer`.
+   Judge a loading sequence in the browser on a warm reload: the [DevTools](https://nextjs.org/docs/app/guides/devtools) Cache entry marks a hard reload as Disabled and a first load as Cold, and neither shows what a returning user sees. When a server request is slow in development, the experimental [Request Insights](https://nextjs.org/docs/app/guides/request-insights) panel (`experimental.requestInsights`) shows its compilation, module loading, data and render timeline.
+   ✓ The test asserts which content is available before uncached work resolves, using visibility-aware locators; guard tests cover the rules a unit test can read from the source tree.
 
 ## Verify before done
 
@@ -85,21 +99,37 @@ Before calling an implementation complete, fix every unmet invariant in the agre
 - [ ] Stable wrappers/cards/chrome sit outside Suspense; fallback and final content do not duplicate the same outer card.
 - [ ] Every component has its real `*Skeleton` in the same file, at the end; no tiny skeleton aliases just to pass props.
 - [ ] Skeleton and content are the same height (measured), section headings sit outside the boundary, and sections that can be empty reserve their space.
+- [ ] Each skeleton renders once per boundary level: a page with one island and the same skeleton as its `loading.tsx` has no page `<Suspense>` of its own, and no `children` are passed into both a fallback and the resolved content.
+- [ ] Form and detail fallbacks paint titles, labels, footers and the Back button, and skeleton only the values.
+- [ ] No `loading.tsx` or fallback imports a skeleton from a heavy `'use client'` module, and no server module imported by a layout pulls in unrelated client components.
+- [ ] A new viewport-prefetched link updates the counted prefetch list; long lists and menus prefetch on intent.
 - [ ] Sections below a variable-height section are nested sibling boundaries inside it, not awaited by it and not passed through it as children.
 - [ ] `prefetch()` / `navigation()` are awaited in the component before its query call; no wrapper query exists just to hold the gate.
 - [ ] Every `*-queries.ts` starts with `import 'server-only'`; every `*-actions.ts` with `'use server'`.
 - [ ] With `cacheComponents: true`, reusable reads use `'use cache'` / `cacheTag` / `cacheLife`, or `'use cache: private'` / `'use cache: remote'` when appropriate; any dynamic read is intentional and justified.
 - [ ] A personalized shared-cache scope receives trusted, normalized identity values from an uncached feature wrapper; it never reads request APIs or trusts a client-provided identity inside the cache scope.
-- [ ] Reads whose every write calls `updateTag()` use `cacheLife('max')`; a shorter profile is reserved for data that changes outside the app's actions.
-- [ ] Mutations touching cached reads call `updateTag()` / `revalidateTag(..., 'max')` for the matching tags; `refresh()` is not a substitute for tag invalidation.
+- [ ] Shared reads whose every write calls `updateTag()` use `cacheLife('max')`; a shorter profile is reserved for data that changes outside the app's actions.
+- [ ] Private reads set `stale` for the stage they belong to (at least 30 seconds to prefetch, at least 5 minutes for the App Shell), are not nested in another private cache, and leave `notFound()` and `forbidden()` decisions to the uncached caller (a `redirect()` for an ended session may stay in the session read).
+- [ ] Every new read names its render stage (static shell, App Shell, per-link prefetch, navigation) and sits in the earliest one that can hold it.
+- [ ] Each Suspense island makes one payload read, started next to the session read rather than after it.
+- [ ] Mutations touching cached reads call `updateTag()` / `revalidateTag(..., 'max')` for the matching tags; `refresh()` is not a substitute for tag invalidation, and no client `router.refresh()` follows an action whose tags cover the page.
+- [ ] Tag builders in a multi-tenant app include the tenant id, and a read that shows another domain's rows also carries that domain's tag.
 - [ ] `prefetch={true}` is reserved for links users predictably follow, or for rows whose per-link prefetch was made cheap by gating the heavy part behind `navigation()`.
 - [ ] Action files are named `<folder>-actions.ts`; no entity-owned sub-concept spawned its own folder, and cross-domain product features do not take ownership of entity queries/actions.
 - [ ] Features with both server tags and client query keys define them once in a pure `<domain>-cache.ts`; queries, actions, hydration, query options, and hooks import from it.
 - [ ] Feature-local client-support files sit in the smallest fitting place: query options at the feature root, `use-*` hook wrappers in `hooks/`, leaf components in `components/`, and shared support only after real cross-feature reuse.
 - [ ] `'use client'` components are leaves — they import actions/hooks/providers, not async server components. A client component that needs server data has a server half in the feature (`ComposePanel` → `ComposePanelClient`); no page or layout creates query promises for it.
+- [ ] Layouts render chrome as `<Suspense>` slots beside `children` and never await a chrome read before it; `fallback={null}` appears only on usually-empty slots.
+- [ ] The shell reads no `cookies()` or `headers()` for theme, viewport, or UI preferences; those restore on the client before paint.
 - [ ] Client leaves use `useOptimistic`, transitions, reducers, URL state, or form actions for interaction; they do not call `setState` in effects for derived React state.
 - [ ] Forms whose action can reject input keep what the user typed: the action state returns the submitted values and the fields read them as `defaultValue`.
 - [ ] Mutations validate their input and invalidate the affected data.
+- [ ] No layout awaits a session or access check before `children`; the island that reads protected data decides access, and the app has one private session read that no layout or page duplicates.
+- [ ] Client Components receive only the session fields and the one-tenant permission snapshot they use, never the session object or the policy code.
+- [ ] `proxy.ts` makes no database or network call per request beyond the session refresh, its matcher skips static files, and its redirect guards run on `GET` and `HEAD` only.
+- [ ] With `experimental.useOffline`, a write that must not run twice takes a submission key created when the user submits; a service worker stores no navigations, RSC payloads or API responses.
+- [ ] With a dynamic locale segment, no layout sits above it, no page or layout calls `setRequestLocale`, and every `catch` around a root param getter calls `unstable_rethrow(error)` before its fallback.
+- [ ] A static route alias is a `redirects()` entry in `next.config.ts`, not a page whose only job is to call `redirect()`.
 
 ## Reference index
 
@@ -107,9 +137,17 @@ Before calling an implementation complete, fix every unmet invariant in the agre
 - **`references/queries-actions.md`** — query/action rules: server-only, dedup, validation, invalidation, return shape.
 - **`references/components.md`** — server/client boundary, skeletons, `use()`, single-use helpers, live data.
 - **`references/pages-suspense.md`** — page composition, `params.then()`, Suspense placement, CLS, error boundaries.
-- **`references/instant-navigation.md`** — prefetching decisions: `prefetch={true}`, the three render stages and their gates, validating what a navigation shows, hidden routes.
+- **`references/instant-navigation.md`** — prefetching decisions: `prefetch={true}`, the three render stages and their gates, validating what a navigation shows (`instant`, `ensureStatic`), `<Link prefetch>` values and `router.prefetch` kinds, hidden routes.
 - **`references/cache-components.md`** — the `cacheComponents` decisions: which reads to cache, which directive to use, how to invalidate.
 - **`references/single-page-applications.md`** — client cache decisions: placement, server seeding, Cache Components coordination, hydration, and mutations.
 - **`references/ux-patterns.md`** — interaction decisions: optimistic vs pending vs inline error, toasts, action-prop, confirmations.
+- **`references/authentication.md`** — sign-in decisions: one private session read, access in the data island, read and write freshness, permission snapshots, the tenant segment, host flags, sign-in, sign-out and session sync.
+- **`references/proxy.md`** — what `proxy.ts` may do: synchronous work, the matcher, `Server-Timing`, session refresh and prefetches, `GET`/`HEAD` guards.
+- **`references/app-shell.md`** — persistent chrome: shell slots, sidebar fallback, one navigation config, badges, responsive chrome, persisted preferences, theme, routes over dialogs, UI kit boundaries.
+- **`references/i18n.md`** — locales under Cache Components, covering the root layout inside the locale segment, root params, prefix modes, client catalogs, root `generateStaticParams` cost, and not-found files.
+- **`references/live-updates.md`** — other people's changes: realtime messages as signals, scoped and throttled route refreshes, subscriptions across hidden routes, the notification center.
+- **`references/assistant.md`** — an AI chat panel and full-page chat: one runtime, lazy loading, staying mounted across navigations, page context, stream transport.
+- **`references/offline.md`** — lost connections: the connectivity, service worker and local data layers, safe retried writes, a service worker cache policy for signed-in apps, and updates.
 - **`references/testing.md`** — end-to-end tests: asserting the loading sequence with `instant()`, locating content across hidden routes, testing mutations.
+- **`references/config.md`** — the `next.config.ts` baseline this architecture assumes, and settings that make the static shell dynamic or heavy.
 - **`references/example.md`** — Next Beats demo, source files, and the test for its track-page loading sequence.

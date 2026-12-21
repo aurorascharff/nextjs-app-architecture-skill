@@ -33,15 +33,26 @@ The `SKILL.md` overview is always loaded; references split into two zones so the
 - [`references/queries-actions.md`](references/queries-actions.md) — server-only queries, selective same-request dedup, server actions, validation, and cache/tag invalidation.
 - [`references/components.md`](references/components.md) — async server components, skeletons without alias wrappers, client boundary, promise + `use()`, single-use helpers, polling.
 - [`references/pages-suspense.md`](references/pages-suspense.md) — page composition, `PageProps` / `LayoutProps`, `params.then()`, Suspense placement, CLS prevention, error boundaries.
-- [`references/testing.md`](references/testing.md) — end-to-end tests: the loading sequence with `instant()`, hidden routes, mutations.
+- [`references/testing.md`](references/testing.md) — end-to-end tests: the loading sequence with `instant()`, a simulated delay, guard tests, hidden routes, mutations, chat UI with scripted streams, offline.
+- [`references/config.md`](references/config.md) — the `next.config.ts` baseline, defaults not to repeat, and settings (CSP, `inlineCss`) that make the static shell dynamic or heavy.
 - [`references/example.md`](references/example.md) — Next Beats source files and the test for its track-page loading sequence.
 
 **Instant Apps** (opt-in, load only when optimizing for instant-feeling apps):
 
-- [`references/instant-navigation.md`](references/instant-navigation.md) — `prefetch={true}`, the three render stages and their gates, validating navigations, hidden routes.
-- [`references/cache-components.md`](references/cache-components.md) — `cacheComponents: true`, the static shell, which reads to cache, `'use cache'` variants, `cacheTag` / `cacheLife`, `updateTag` / `revalidateTag`, and `io()` vs `connection()`.
+- [`references/instant-navigation.md`](references/instant-navigation.md) — `prefetch={true}`, the three render stages and their gates, placing each read in its stage, validating navigations with `instant` and `ensureStatic`, `<Link prefetch>` values, hidden routes.
+- [`references/cache-components.md`](references/cache-components.md) — `cacheComponents: true`, the static shell, which reads to cache, `'use cache'` variants, private caches, data clients inside a cache scope, `cacheTag` / `cacheLife`, `updateTag` / `revalidateTag`, and `io()` vs `connection()`.
 - [`references/single-page-applications.md`](references/single-page-applications.md) — SPA-style client caching and navigation patterns.
-- [`references/ux-patterns.md`](references/ux-patterns.md) — `useOptimistic`, toasts, pending state via `data-pending`, destructive flows, the action-prop pattern, URL pagination, `useFormStatus`.
+- [`references/ux-patterns.md`](references/ux-patterns.md) — `useOptimistic`, toasts, pending state via `data-pending`, destructive flows, the action-prop pattern, URL pagination and URL state, `useFormStatus`, a lost connection.
+
+**Authenticated and larger apps** (load the one that matches the task):
+
+- [`references/authentication.md`](references/authentication.md) — one private session read, access decided in the data island, read and write freshness, permission snapshots, the tenant URL segment, host-scoped flags, sign-in, sign-out and session sync across tabs.
+- [`references/proxy.md`](references/proxy.md) — synchronous in-memory proxy work, an explicit matcher, `Server-Timing`, session refresh and prefetch requests, and redirect guards on `GET` and `HEAD`.
+- [`references/app-shell.md`](references/app-shell.md) — persistent chrome: Suspense slots, a navigating sidebar fallback, one navigation config, badge islands, responsive chrome, persisted preferences and theme without a server read.
+- [`references/i18n.md`](references/i18n.md) — locales and root params under Cache Components: the root layout inside the locale segment, the request config, prefix modes, client catalogs, root `generateStaticParams` cost, and not-found files.
+- [`references/live-updates.md`](references/live-updates.md) — realtime signals, throttled route refreshes scoped to data domains, the notification center.
+- [`references/assistant.md`](references/assistant.md) — an AI chat panel and full-page chat: one runtime, lazy loading, persistence across navigations, page context, streaming through a route handler.
+- [`references/offline.md`](references/offline.md) — `useOffline`, safe retried writes, a service worker cache policy for signed-in apps, update prompts.
 
 ## Background reading
 
