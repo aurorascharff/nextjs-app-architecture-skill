@@ -6,6 +6,7 @@
   "references": [
     "https://nextjs.org/docs/app",
     "https://nextjs.org/docs/app/guides/ai-agents",
+    "https://nextjs.org/docs/app/guides/ai-agents#skills-for-multi-step-workflows",
     "https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents",
     "https://nextjs.org/docs/app/api-reference/directives/use-cache",
     "https://nextjs.org/docs/app/api-reference/functions/cacheTag",

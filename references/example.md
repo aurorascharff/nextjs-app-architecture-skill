@@ -32,4 +32,6 @@ For the reasoning behind this architecture, read [Component Architecture for Rea
 | Runtime loading sequence | [Recommendations component](https://github.com/nextjs/next-beats/blob/5879cf78d0feb7487bb70a9cc9e984bda5497db1/features/track/components/track-row.tsx) awaits `navigation()` before its query. The [track-page test](https://github.com/nextjs/next-beats/blob/5879cf78d0feb7487bb70a9cc9e984bda5497db1/tests/track-page.spec.ts) checks that the title is visible while recommendations are deferred, then checks that recommendations appear after `instant()` releases the navigation. |
 | Purpose-named `components/scripts/` subfolder | `components/scripts/` |
 
+Next Beats has no sign-in, tenants, locales, feature flags or service worker, so it does not exercise the rules for sessions, private caches, access checks, tenant segments, root params, the proxy or offline support. For those, follow the references and the Next.js guides rather than looking for an example here.
+
 The source links point to the revision used for this walkthrough. Check the installed Next.js version before transferring a framework API to another app.
