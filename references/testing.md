@@ -24,3 +24,7 @@ Next.js keeps recently visited segments mounted in a hidden [`<Activity>`](https
 A test that stars, archives, replies or creates data changes what later tests see. Run such suites with one worker against a seeded database, and re-seed before a run rather than trying to undo each change. Cached reads outlive the rows they came from, so a re-seed under a running dev server produces mixed data; start the server fresh, which is what a Playwright `webServer` does.
 
 Assert a mutation through the UI it changes: the row loses its unread marker, the count in the sidebar drops, the reply becomes the newest message. Optimistic state settles into server state, so wait for the server-confirmed result (`toHaveCount`, `toHaveAttribute`) rather than the intermediate one.
+
+## Chat UI
+
+Do not test chat components against a model: the run is slow, the answer changes, and hand-written fixtures miss the in-between states. Script the stream instead. Build the chat from a scripted sequence of turns (user and assistant text, reasoning, tool calls, a paused tool call, an approval-gated tool) with no model behind it, feed it to the same message parsers and components the app uses, and assert each state as it arrives. `createChat` from `@shadcn/helpers/ai-sdk` is one helper that builds an AI SDK chat this way. Where the panel and the full-page chat share their components, see `references/assistant.md`.
