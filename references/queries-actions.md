@@ -55,6 +55,8 @@ Create `features/<domain>/<domain>-actions.ts`. Mark with `'use server'` at the 
 4. Invalidate cached data so the next render sees the new state.
 5. Return a result (`{ ok }` or `{ error }`).
 
+With `experimental.useOffline`, an action that was in flight when the connection dropped runs again when it returns, so a write that must not run twice takes a submission key; see `references/offline.md`.
+
 ```tsx
 'use server';
 
