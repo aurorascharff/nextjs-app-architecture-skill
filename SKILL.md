@@ -20,7 +20,17 @@ These are Aurora Scharff's preferred conventions for Next.js App Router apps. Us
 
 ## Check the installed version
 
-Read the project's `AGENTS.md` and check the installed `next` version before choosing an API or config flag. Next.js 16.2+ ships matching docs in `node_modules/next/dist/docs/`. On 16.5+, `next dev` manages the docs instructions by default. For older versions, use the version-specific setup in the [AI Coding Agents guide](https://nextjs.org/docs/app/guides/ai-agents).
+Read the project's `AGENTS.md` and check the installed `next` version before choosing an API or config flag. Next.js 16.2+ ships matching docs in `node_modules/next/dist/docs/`. On 16.5+, `next dev` manages the docs instructions by default. Check `next.config.ts` against the baseline in `references/config.md`. For older versions, use the version-specific setup in the [AI Coding Agents guide](https://nextjs.org/docs/app/guides/ai-agents).
+
+## Use with
+
+This skill owns structure: where code lives, where boundaries go, and the decisions the docs leave open. The [official Next.js skills](https://nextjs.org/docs/app/guides/ai-agents#skills-for-multi-step-workflows) own the rest:
+
+- `next-cache-components-adoption` and `next-partial-prefetching-adoption` own migrating an existing app to Cache Components and Partial Prefetching.
+- `next-cache-components-optimizer` and `next-partial-prefetching-optimizer` own measuring and improving what a route shows instantly. `next-bundle-optimizer` owns client bundle size.
+- `next-performance` owns diagnosing a slow app: server request latency through Request Insights, with bundle problems routed to `next-bundle-optimizer`.
+- `next-dev-loop` owns the dev server loop: reading errors, logs and the browser.
+- [`next upgrade --agent`](https://nextjs.org/docs/app/guides/upgrading/agent-upgrade) (experimental) owns version upgrades, and `next upgrade --ci` schedules them as a GitHub Actions workflow.
 
 ## Architecture target
 
@@ -72,6 +82,8 @@ For implementation, follow the steps in order and use each step's check to verif
    ✓ Feedback isn't doubled; optimistic reducers/actions live with the feature; URL/search params own shareable state; client effects synchronize external systems, not derived React state.
 8. **Verify** against the checklist below before declaring done. When the change touches a loading sequence, lock it in with an end-to-end test.
    → `references/testing.md`.
+   When a route's instant UI is thinner than expected, run `next-cache-components-optimizer` or `next-partial-prefetching-optimizer`. When a loading segment, layout or shared server module grows its client output, compare named [`next analyze --snapshot`](https://nextjs.org/docs/app/api-reference/cli/next#next-analyze-options) captures before and after the change, or run `next-bundle-optimizer`.
+   Judge a loading sequence in the browser on a warm reload: the [DevTools](https://nextjs.org/docs/app/guides/devtools) Cache entry marks a hard reload as Disabled and a first load as Cold, and neither shows what a returning user sees. When a server request is slow in development, the experimental [Request Insights](https://nextjs.org/docs/app/guides/request-insights) panel (`experimental.requestInsights`) shows its compilation, module loading, data and render timeline.
    ✓ The test asserts which content is available before uncached work resolves, using visibility-aware locators.
 
 ## Verify before done
@@ -101,6 +113,7 @@ Before calling an implementation complete, fix every unmet invariant in the agre
 - [ ] Client leaves use `useOptimistic`, transitions, reducers, URL state, or form actions for interaction; they do not call `setState` in effects for derived React state.
 - [ ] Forms whose action can reject input keep what the user typed: the action state returns the submitted values and the fields read them as `defaultValue`.
 - [ ] Mutations validate their input and invalidate the affected data.
+- [ ] A static route alias is a `redirects()` entry in `next.config.ts`, not a page whose only job is to call `redirect()`.
 
 ## Reference index
 
@@ -113,4 +126,5 @@ Before calling an implementation complete, fix every unmet invariant in the agre
 - **`references/single-page-applications.md`** — client cache decisions: placement, server seeding, Cache Components coordination, hydration, and mutations.
 - **`references/ux-patterns.md`** — interaction decisions: optimistic vs pending vs inline error, toasts, action-prop, confirmations.
 - **`references/testing.md`** — end-to-end tests: asserting the loading sequence with `instant()`, locating content across hidden routes, testing mutations.
+- **`references/config.md`** — the `next.config.ts` baseline this architecture assumes, and settings that make the static shell dynamic or heavy.
 - **`references/example.md`** — Next Beats demo, source files, and the test for its track-page loading sequence.

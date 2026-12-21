@@ -59,11 +59,22 @@ If the live value is handed to a Client Component as a promise, resolve it with 
 
 With `cacheComponents` on, Next.js [validates every Page and Default segment in development by default](https://nextjs.org/docs/app/guides/instant-navigation#validate-instant-navigation). You don't add `export const instant` or `experimental.instantInsights` to switch that on — read what it reports and fix it with the rules above: cache the read, or narrow the boundary.
 
-Reach for [`export const instant = false`](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/instant#disabling-instant) only as an escape hatch — to exempt a blocking ancestor layout while still asserting the pages beneath it, or to opt a route out of static-shell validation. It can't be used in a Client Component.
+Reach for [`export const instant = false`](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/instant#disabling-instant) only as an escape hatch — to exempt a blocking ancestor layout while still asserting the pages beneath it, or to opt a route out of static-shell validation. It can't be used in a Client Component module: a `'use client'` page moves its component to its own file and renders it from a Server Component page that exports `instant`. `instant = false` on a layout does not switch off validation for the pages beneath it; navigations between those pages are still validated, so a child page that may block exports its own `instant = false`.
 
 `instant` and `ensureStatic` check different things: `instant` checks that a navigation can show something at once while request-specific content streams in later; `ensureStatic` checks that a stage avoids request-time work. `instant = false` does not relax `ensureStatic = 'navigation'`.
 
 To see what actually lands in the initial UI, use the [Navigation Inspector](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/instant#inspecting-loading-states). To keep it from regressing, lock it in with an end-to-end test (→ `references/testing.md`).
+
+## Name the stage a link prefetches
+
+From 16.5, [`<Link prefetch>`](https://nextjs.org/docs/app/api-reference/components/link#prefetch) takes the stage names, and [`router.prefetch(href, { kind })`](https://nextjs.org/docs/app/api-reference/functions/use-router) takes the same values for prefetches started in code. `"shell"` is the default `<Link>` and `"prefetch"` is `prefetch={true}`; prefer the names in new code, since they say which stage the link loads. A plain `router.prefetch(href)` still loads only the App Shell, so pass `{ kind: 'prefetch' }` where an intent prefetch should match `prefetch={true}`, and replace any import of the router's private prefetch kind with the public option.
+
+Only `"navigation"` adds behavior: the prefetch also renders the content deferred with `navigation()`, so it shows as soon as the user clicks. When that content reads request data such as cookies, each such prefetch is a server render for one user and one link, so it is not a default:
+
+- Use it on a link the user is very likely to follow next, such as the next item in a sequence.
+- For a list, upgrade the row on intent instead of on render: `prefetch={active ? 'navigation' : true}`, following the [hover-triggered prefetch](https://nextjs.org/docs/app/guides/prefetching#hover-triggered-prefetch) pattern. It does not replace intent prefetch for long lists.
+
+`experimental.prepareNavigation` (off by default, no docs page in 16.5.0) adds `router.experimental_prepare(href)`, which starts a navigation without committing it and returns a handle whose `push()` and `replace()` commit it. The intended use is prepare on pointer down, commit on click. Treat it as experimental; a hand-rolled intent prefetch is still the right tool for long lists, where preparing every row costs as much as prefetching them all.
 
 ## Hidden routes stay mounted
 
