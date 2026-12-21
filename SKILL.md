@@ -4,7 +4,7 @@ description: Build new Next.js 16+ App Router apps with Aurora Scharff's Next Be
 license: MIT
 metadata:
   author: aurorascharff
-  version: "1.4.2"
+  version: "1.5.0"
 ---
 
 # Next.js App Architecture
@@ -87,6 +87,7 @@ Before calling an implementation complete, fix every unmet invariant in the agre
 - [ ] Skeleton and content are the same height (measured), section headings sit outside the boundary, and sections that can be empty reserve their space.
 - [ ] Sections below a variable-height section are nested sibling boundaries inside it, not awaited by it and not passed through it as children.
 - [ ] `prefetch()` / `navigation()` are awaited in the component before its query call; no wrapper query exists just to hold the gate.
+- [ ] A section that must stay static up to a stage sets `ensureStatic` on the layout that owns it, rather than relying on each subtree to hold a gate.
 - [ ] Every `*-queries.ts` starts with `import 'server-only'`; every `*-actions.ts` with `'use server'`.
 - [ ] With `cacheComponents: true`, reusable reads use `'use cache'` / `cacheTag` / `cacheLife`, or `'use cache: private'` / `'use cache: remote'` when appropriate; any dynamic read is intentional and justified.
 - [ ] A personalized shared-cache scope receives trusted, normalized identity values from an uncached feature wrapper; it never reads request APIs or trusts a client-provided identity inside the cache scope.
@@ -107,7 +108,7 @@ Before calling an implementation complete, fix every unmet invariant in the agre
 - **`references/queries-actions.md`** — query/action rules: server-only, dedup, validation, invalidation, return shape.
 - **`references/components.md`** — server/client boundary, skeletons, `use()`, single-use helpers, live data.
 - **`references/pages-suspense.md`** — page composition, `params.then()`, Suspense placement, CLS, error boundaries.
-- **`references/instant-navigation.md`** — prefetching decisions: `prefetch={true}`, the three render stages and their gates, validating what a navigation shows, hidden routes.
+- **`references/instant-navigation.md`** — prefetching decisions: `prefetch={true}`, the three render stages and their gates, `ensureStatic` for whole sections, validating what a navigation shows, hidden routes.
 - **`references/cache-components.md`** — the `cacheComponents` decisions: which reads to cache, which directive to use, how to invalidate.
 - **`references/single-page-applications.md`** — client cache decisions: placement, server seeding, Cache Components coordination, hydration, and mutations.
 - **`references/ux-patterns.md`** — interaction decisions: optimistic vs pending vs inline error, toasts, action-prop, confirmations.

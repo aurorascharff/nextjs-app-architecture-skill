@@ -37,6 +37,18 @@ export async function Comments({ postId }: { postId: string }) {
 
 Don't add a second query whose only job is to hold the gate (`getComments` calling `getCommentsCached`). The gate is a render-stage decision, so it belongs where the render happens; the query stays reusable from other stages and other callers. A `'use cache'` query called below the gate keeps its lifetime and still serves the next visitor, and a query that needs session or cookie values still uses the extract-and-pass wrapper from `references/cache-components.md` for those, just without the gate in it.
 
+### Keep a whole section static with `ensureStatic`
+
+The gates defer one subtree. When a whole section must stay static up to a stage, so that a later change can't add request-time server work to it, export [`ensureStatic`](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/ensureStatic) from the layout that owns the section instead of gating each subtree (Next.js 16.4+):
+
+| Value | Must be static | Like |
+| --- | --- | --- |
+| `'shell'` | the App Shell a default `<Link>` loads | `await prefetch()` on every request-specific subtree |
+| `'prefetch'` | the App Shell and per-link prefetches | `await navigation()` on every request-specific subtree |
+| `'navigation'` | the complete route | no request-time server rendering at all |
+
+Set it where the requirement is real: a store whose shell must not render the personalized cart for links that are never clicked, or a catalog or docs section that must serve only static output. Don't add it to every route by default. A child segment can only make the level stricter. `'navigation'` is checked in `next dev` and `next build`, and a dynamic route under it needs `generateStaticParams()`. See [Keeping pages static](https://nextjs.org/docs/app/guides/keeping-pages-static) for each level.
+
 ### Keep a live layer out of the prefetch without blocking it
 
 A per-link prerender advances through static or cached work and stops at uncached reads, showing the nearest `<Suspense>` fallback. Keep a live read (presence, live availability) in its own sibling boundary so it does not reduce the useful cached content available before the click. Use `navigation()` when reusable work should wait past the per-link stage; ordinary uncached async work already stops the prerender. See [Wait for the navigation](https://nextjs.org/docs/app/guides/optimizing-prefetching#wait-for-the-navigation).
@@ -48,6 +60,8 @@ If the live value is handed to a Client Component as a promise, resolve it with 
 With `cacheComponents` on, Next.js [validates every Page and Default segment in development by default](https://nextjs.org/docs/app/guides/instant-navigation#validate-instant-navigation). You don't add `export const instant` or `experimental.instantInsights` to switch that on — read what it reports and fix it with the rules above: cache the read, or narrow the boundary.
 
 Reach for [`export const instant = false`](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/instant#disabling-instant) only as an escape hatch — to exempt a blocking ancestor layout while still asserting the pages beneath it, or to opt a route out of static-shell validation. It can't be used in a Client Component.
+
+`instant` and `ensureStatic` check different things: `instant` checks that a navigation can show something at once while request-specific content streams in later; `ensureStatic` checks that a stage avoids request-time work. `instant = false` does not relax `ensureStatic = 'navigation'`.
 
 To see what actually lands in the initial UI, use the [Navigation Inspector](https://nextjs.org/docs/app/api-reference/file-conventions/route-segment-config/instant#inspecting-loading-states). To keep it from regressing, lock it in with an end-to-end test (→ `references/testing.md`).
 
